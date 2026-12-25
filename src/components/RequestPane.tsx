@@ -30,7 +30,7 @@ export function RequestPane({ tab }: { tab: Tab }) {
   const table = section === "params" || section === "headers";
   const format = () => {
     const text = formatJson(r.body.text);
-    if (text === null) toast("That JSON has a mistake in it");
+    if (text === null) toast.error("That JSON has a mistake in it");
     else edit((x) => ({ ...x, body: { ...x.body, text } }));
   };
 

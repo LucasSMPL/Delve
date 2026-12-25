@@ -316,4 +316,14 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .found p { margin-top: 3px; color: var(--muted); }
 .notes { margin-top: 14px; padding-left: 18px; color: var(--muted); }
 .notes li + li { margin-top: 6px; }
-.toast { position: fixed; left: 50%; bottom: 24px; z-index: 50; transform: translateX(-50%); max-width: 80vw; padding: 9px 14px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--raised); box-shadow: 0 12px 32px rgb(0 0 0 / .5); }
+/* Doubled attribute: Sonner adds its own styles after ours. */
+[data-sonner-toaster][data-sonner-toaster][data-sonner-theme] {
+  --normal-bg: var(--raised); --normal-border: var(--line-strong); --normal-text: var(--ink); --border-radius: 10px;
+  font-family: var(--sans);
+}
+[data-sonner-toast][data-styled="true"][data-styled="true"] { padding: 12px 14px; gap: 10px; box-shadow: 0 12px 32px rgb(0 0 0 / .5); }
+[data-sonner-toast] [data-title] { overflow-wrap: anywhere; }
+[data-sonner-toast] [data-icon] { margin: 0 !important; }
+[data-sonner-toast][data-type="success"] [data-icon] { color: var(--ok); }
+[data-sonner-toast][data-type="warning"] [data-icon] { color: var(--warn); }
+[data-sonner-toast][data-type="error"] [data-icon] { color: var(--danger); }

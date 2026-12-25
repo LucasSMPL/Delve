@@ -1,3 +1,4 @@
+import { toast as sonner } from "sonner";
 import { create } from "zustand";
 import { backend, type Failure, type Res, type Settings } from "./backend";
 import { buildWire } from "./build";
@@ -55,7 +56,6 @@ interface State {
   history: HistoryItem[];
   dialog: Dialog | null;
   renaming: string | null;
-  toast: string | null;
 }
 
 export const useStore = create<State>(() => ({
@@ -71,7 +71,6 @@ export const useStore = create<State>(() => ({
   history: [],
   dialog: null,
   renaming: null,
-  toast: null,
 }));
 
 const get = useStore.getState;
@@ -101,12 +100,12 @@ export function allFolders(nodes: TreeNode[], depth = 0): { id: string; name: st
 }
 
 const message = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : ((e as Failure)?.title ?? "Something went wrong"));
-let toastTimer = 0;
-export function toast(text: string) {
-  set({ toast: text });
-  clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => set({ toast: null }), 3500);
-}
+/** The text is the id, so repeating an action refreshes its toast instead of stacking copies. */
+export const toast = {
+  success: (text: string) => void sonner.success(text, { id: text }),
+  warning: (text: string) => void sonner.warning(text, { id: text }),
+  error: (text: string) => void sonner.error(text, { id: text, duration: 6000 }),
+};
 /** Our own changes in progress. While a rename is half done, a tab's id and its file disagree. */
 let busy = 0;
 let changes = 0;
@@ -116,7 +115,7 @@ async function attempt<T>(f: () => Promise<T>): Promise<T | undefined> {
   try {
     return await f();
   } catch (e) {
-    toast(message(e));
+    toast.error(message(e));
   } finally {
     busy--;
   }
@@ -161,7 +160,7 @@ export const actions = {
       tree = (await backend.loadTree()).map(clean);
     } catch (e) {
       loaded = false;
-      toast(message(e));
+      toast.error(message(e));
     }
     let tabs: Tab[] = (session?.tabs ?? []).map((t: any) =>
       makeTab({ key: t.key, id: t.id, name: t.name, section: t.section, outside: t.outside, draft: normalizeReq(t.draft), saved: t.saved ? normalizeReq(t.saved) : null }));
@@ -203,7 +202,7 @@ export const actions = {
         };
       });
     } catch (e) {
-      toast(message(e));
+      toast.error(message(e));
     }
   },
 
@@ -254,7 +253,7 @@ export const actions = {
       const draft = parseCurl(text);
       patch(key, (t) => ({ draft: { ...draft, notes: t.draft.notes }, section: draft.body.type !== "none" ? "body" : "params" }));
     } catch (e) {
-      toast(message(e));
+      toast.error(message(e));
     }
     return true;
   },
@@ -334,10 +333,14 @@ export const actions = {
   },
   async copyCurl(req?: Req) {
     const r = req ?? activeTab(get())?.draft;
-    if (!r?.url.trim()) return toast("Add a URL first");
+    if (!r?.url.trim()) {
+      toast.warning("Add a URL first");
+      if (!req) focusUrl();
+      return;
+    }
     await attempt(async () => {
       await backend.copy(toCurl(buildWire(r)));
-      toast("Copied as cURL");
+      toast.success("Copied as cURL");
     });
   },
   async copyMcp(kind: "claude" | "json") {
@@ -345,13 +348,13 @@ export const actions = {
       const path = await backend.mcpPath();
       const command = `claude mcp add --scope user delve -- '${path.replace(/'/g, `'\\''`)}' mcp`;
       await backend.copy(kind === "claude" ? command : JSON.stringify({ mcpServers: { delve: { command: path, args: ["mcp"] } } }, null, 2));
-      toast(kind === "claude" ? "Copied. Run it in your terminal." : "Copied. Paste it into your agent's MCP settings.");
+      toast.success(kind === "claude" ? "Copied. Run it in your terminal." : "Copied. Paste it into your agent's MCP settings.");
     });
   },
   async copy(text: string, what: string) {
     await attempt(async () => {
       await backend.copy(text);
-      toast(`Copied ${what}`);
+      toast.success(`Copied ${what}`);
     });
   },
   async saveResponse(key: string, name: string) {
@@ -430,7 +433,7 @@ export const actions = {
       for (const t of get().tabs) {
         if (t.id && (t.id === id || t.id.startsWith(`${id}/`)) && !isDirty(t)) actions.closeTab(t.key, true);
       }
-      toast(`Moved "${n?.name}" to the Trash`);
+      toast.success(`Moved "${n?.name}" to the Trash`);
     });
     await actions.refresh();
   },
@@ -465,7 +468,7 @@ useStore.subscribe((s, p) => {
   timer = window.setTimeout(() => {
     const { tabs, active, open, sidebar, split } = get();
     const slim = tabs.map(({ key, id, name, draft, saved, section, outside }) => ({ key, id, name, draft, saved, section, outside }));
-    backend.saveState("session", { tabs: slim, active, open, sidebar, split }).catch((e) => toast(message(e)));
+    backend.saveState("session", { tabs: slim, active, open, sidebar, split }).catch((e) => toast.error(message(e)));
   }, 300);
 });
 

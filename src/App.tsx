@@ -1,13 +1,14 @@
 import { listen } from "@tauri-apps/api/event";
-import { Columns2, PanelLeft, Plus, Rows2, X } from "lucide-react";
+import { CircleAlert, CircleCheck, Columns2, PanelLeft, Plus, Rows2, TriangleAlert, X } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { Toaster } from "sonner";
 import { Dialogs } from "./components/dialogs";
 import { RequestPane } from "./components/RequestPane";
 import { ResponsePane } from "./components/ResponsePane";
 import { Method, Sidebar } from "./components/Sidebar";
 import { IconButton, Picker } from "./components/ui";
 import { inApp } from "./lib/backend";
-import { actions, activeTab, isDirty, run, tabName, useStore, type Tab } from "./lib/store";
+import { actions, activeTab, isDirty, run, tabName, toast, useStore, type Tab } from "./lib/store";
 import { METHODS } from "./lib/types";
 import { withUrl } from "./lib/url";
 
@@ -21,7 +22,7 @@ export function App() {
   const tab = activeTab(s);
 
   useEffect(() => {
-    void actions.start().catch((e) => useStore.setState({ ready: true, toast: String(e) }));
+    void actions.start().catch((e) => (useStore.setState({ ready: true }), toast.error(String(e))));
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.key === "Tab") {
         e.preventDefault();
@@ -76,7 +77,9 @@ export function App() {
         {tab && <Workspace key={tab.key} tab={tab} />}
       </main>
       <Dialogs />
-      {s.toast && <div className="toast" role="status">{s.toast}</div>}
+      <Toaster theme="dark" position="bottom-right" offset={16} gap={8} visibleToasts={3} icons={{
+        success: <CircleCheck size={16} />, warning: <TriangleAlert size={16} />, error: <CircleAlert size={16} />,
+      }} />
     </div>
   );
 }

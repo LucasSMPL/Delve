@@ -47,7 +47,7 @@ function Palette() {
         try {
           actions.newTab(parseCurl(text));
         } catch (e) {
-          toast((e as Error).message);
+          toast.error((e as Error).message);
         }
       } }] as Item[];
     }
