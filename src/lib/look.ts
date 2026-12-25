@@ -1,7 +1,8 @@
 import {
-  Bot, Box, Circle, Cloud, CreditCard, Database, Diamond, Flame, Gem, Globe, Hammer, Heart, Hexagon, Lightbulb, Lock,
-  MessageCircle, Monitor, Rocket, Smartphone, Square, Star, Triangle, Wrench, Zap, type LucideIcon,
-} from "lucide-react";
+  ChartBarIcon, ChatCircleIcon, CircleIcon, CloudIcon, CreditCardIcon, PackageIcon, DatabaseIcon, DeviceMobileIcon, DiamondIcon,
+  PaperPlaneTiltIcon, FlameIcon, GlobeSimpleIcon, GavelIcon, HeartIcon, HexagonIcon, LightbulbIcon, LightningIcon, LockIcon,
+  MonitorIcon, RobotIcon, RocketLaunchIcon, ShoppingCartSimpleIcon, SketchLogoIcon, SquareIcon, StarIcon, TriangleIcon, WrenchIcon, type Icon,
+} from "@phosphor-icons/react";
 import type { TreeNode } from "./types";
 
 /** How a project looks in the sidebar. Saved by name, so the palette can change later. */
@@ -15,10 +16,13 @@ export const COLORS: Record<string, string> = {
   orange: "#eda461", purple: "#ac7ff0", sky: "#8dbbd6", yellow: "#dcd468",
 };
 
-export const ICONS: Record<string, LucideIcon> = {
-  box: Box, circle: Circle, triangle: Triangle, square: Square, diamond: Diamond, hexagon: Hexagon, heart: Heart, star: Star,
-  rocket: Rocket, cloud: Cloud, idea: Lightbulb, gem: Gem, lock: Lock, wrench: Wrench, hammer: Hammer, flame: Flame,
-  monitor: Monitor, phone: Smartphone, globe: Globe, database: Database, card: CreditCard, bolt: Zap, bot: Bot, chat: MessageCircle,
+export const ICONS: Record<string, Icon> = {
+  box: PackageIcon, circle: CircleIcon, triangle: TriangleIcon, square: SquareIcon, diamond: DiamondIcon, hexagon: HexagonIcon,
+  heart: HeartIcon, star: StarIcon, gem: SketchLogoIcon,
+  rocket: RocketLaunchIcon, cloud: CloudIcon, idea: LightbulbIcon, lock: LockIcon, wrench: WrenchIcon, hammer: GavelIcon,
+  flame: FlameIcon, bolt: LightningIcon, globe: GlobeSimpleIcon,
+  monitor: MonitorIcon, phone: DeviceMobileIcon, database: DatabaseIcon, card: CreditCardIcon, cart: ShoppingCartSimpleIcon,
+  chart: ChartBarIcon, send: PaperPlaneTiltIcon, chat: ChatCircleIcon, bot: RobotIcon,
 };
 
 export const lookOf = (n: { icon?: string | null; color?: string | null }): Look => ({

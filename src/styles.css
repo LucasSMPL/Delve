@@ -218,14 +218,16 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .name-field { display: flex; align-items: center; gap: 10px; height: 40px; margin-top: 18px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--ground); }
 .name-field:focus-within { border-color: #6a6a6a; }
 .name-field input { flex: 1; height: 100%; }
-.look { padding-top: 14px; }
-.swatches { display: grid; grid-template-columns: repeat(9, 1fr); padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-.swatches button { display: grid; place-items: center; height: 34px; border-radius: 8px; }
-.swatches i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: var(--ground); }
-.glyphs { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; padding-top: 12px; }
-.glyphs button { display: grid; place-items: center; height: 38px; border-radius: 8px; }
-.swatches button:hover, .glyphs button:hover { background: var(--hover); }
-.swatches [aria-checked="true"], .glyphs [aria-checked="true"] { background: #2a2a2a; }
+.look { padding-top: 16px; }
+.swatches, .glyphs { display: grid; grid-template-columns: repeat(9, 36px); justify-content: space-between; }
+.swatches button, .glyphs button { display: grid; place-items: center; height: 36px; border-radius: 9px; }
+.swatches i { width: 18px; height: 18px; border-radius: 50%; }
+.swatches button:hover i { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px #3a3a3a; }
+.swatches [aria-checked="true"] i, .swatches [aria-checked="true"]:hover i { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px currentColor; }
+.glyphs { row-gap: 6px; padding-top: 10px; }
+.glyphs button:hover { background: var(--hover); }
+.glyphs [aria-checked="true"] { background: #2a2a2a; }
+.glyphs [aria-checked="false"]:not(:hover) .project-icon { opacity: .7; }
 .found-name { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 28px; }
 .found-name:hover .hint { color: var(--ink); }
 

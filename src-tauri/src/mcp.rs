@@ -17,9 +17,9 @@ const HIDDEN: &str = "__HIDDEN__";
 const MAX_BATCH: usize = 200;
 const VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const COLORS: [&str; 9] = ["gray", "green", "pink", "blue", "red", "orange", "purple", "sky", "yellow"];
-const ICONS: [&str; 24] = [
+const ICONS: [&str; 27] = [
     "box", "circle", "triangle", "square", "diamond", "hexagon", "heart", "star", "rocket", "cloud", "idea", "gem", "lock", "wrench",
-    "hammer", "flame", "monitor", "phone", "globe", "database", "card", "bolt", "bot", "chat",
+    "hammer", "flame", "monitor", "phone", "globe", "database", "card", "bolt", "bot", "chat", "cart", "chart", "send",
 ];
 const BODY_TYPES: [&str; 6] = ["none", "json", "text", "xml", "form", "multipart"];
 const AUTH_TYPES: [&str; 4] = ["none", "bearer", "basic", "apikey"];
