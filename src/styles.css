@@ -262,11 +262,23 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
 /* Overlays */
 .menu-backdrop { position: fixed; inset: 0; z-index: 40; }
-.menu { position: absolute; min-width: 170px; padding: 5px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--hover); box-shadow: 0 12px 32px rgb(0 0 0 / .5); }
+.menu { position: absolute; width: max-content; min-width: 170px; padding: 5px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--hover); box-shadow: 0 12px 32px rgb(0 0 0 / .5); }
 .menu button { display: flex; align-items: center; width: 100%; height: 28px; padding: 0 10px; border-radius: 5px; }
 .menu button.method { font-size: 12px; }
 .menu button:focus { background: #2a2a2a; outline: 0; }
 .menu [aria-checked="true"]::after { content: ""; width: 5px; height: 5px; margin-left: auto; border-radius: 50%; background: currentColor; }
+.menu button.tall { height: 36px; padding: 0 10px 0 7px; gap: 10px; }
+.menu .hint { margin-left: auto; padding-left: 28px; font-size: 12px; color: var(--faint); }
+.agent { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 7px; background: #303030; color: #fff; }
+.agent.claude { color: #d97757; }
+.agent.codex { background: linear-gradient(#8f9dff, #4c5cf5); }
+.agent.cursor { background: #000; }
+.agents { display: flex; }
+.agents .agent { width: 22px; height: 22px; box-shadow: 0 0 0 2px var(--panel); }
+.agents .agent + .agent { margin-left: -2px; }
+.btn.connect { display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 12px 0 8px; }
+.btn.connect > svg { color: var(--faint); }
+.btn.connect:hover .agent { box-shadow: 0 0 0 2px var(--raised); }
 .menu hr { border: 0; height: 1px; margin: 5px 0; background: var(--line-strong); }
 .backdrop { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: center; align-items: flex-start; padding: 12vh 24px 24px; background: rgb(0 0 0 / .5); }
 .modal { width: 560px; max-width: 100%; max-height: 100%; overflow: auto; padding: 24px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--panel); box-shadow: 0 24px 64px rgb(0 0 0 / .55); }
@@ -319,7 +331,7 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 /* Doubled attribute: Sonner adds its own styles after ours. */
 [data-sonner-toaster][data-sonner-toaster][data-sonner-theme] {
   --normal-bg: var(--raised); --normal-border: var(--line-strong); --normal-text: var(--ink); --border-radius: 10px;
-  font-family: var(--sans);
+  font-family: var(--sans); z-index: 35; /* above dialogs, below menus */
 }
 [data-sonner-toast][data-styled="true"][data-styled="true"] { padding: 12px 14px; gap: 10px; box-shadow: 0 12px 32px rgb(0 0 0 / .5); }
 [data-sonner-toast] [data-title] { overflow-wrap: anywhere; }

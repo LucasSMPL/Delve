@@ -35,7 +35,7 @@ You can also [build it from source](#development).
 
 ## Connect an agent
 
-**Settings → Connect an agent** copies the setup for Claude Code or any other MCP client. Then ask for something like:
+**Settings → Connect an agent** sets up Claude Code, Codex, Cursor or any other MCP client. Then ask for something like:
 
 > Read the docs at https://example.com/docs and add every endpoint to a new Delve project, grouped in folders.
 

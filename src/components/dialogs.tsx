@@ -6,9 +6,10 @@ import { lookOf, nextLook, type Look } from "../lib/look";
 import { actions, allFolders, allRequests, findNode, run, tabName, toast, useStore } from "../lib/store";
 import { emptyReq } from "../lib/types";
 import { withUrl } from "../lib/url";
+import { AgentIcon, AgentStack } from "./AgentIcon";
 import { LookPicker, ProjectIcon } from "./Look";
 import { Method } from "./Sidebar";
-import { Menu, Modal } from "./ui";
+import { Chevron, Menu, Modal } from "./ui";
 
 const close = () => useStore.setState({ dialog: null });
 
@@ -101,7 +102,7 @@ function Palette() {
 
 function SettingsDialog() {
   const s = useStore((x) => x.settings);
-  const [connect, setConnect] = useState<{ x: number; y: number } | null>(null);
+  const [connect, setConnect] = useState<{ x: number; y: number; end: boolean } | null>(null);
   const toggle = (key: "followRedirects" | "verifyTls", label: string, note: string) => (
     <div className="setting">
       <div id={key}>{label}<p>{note}</p></div>
@@ -129,14 +130,16 @@ function SettingsDialog() {
         }}>Change</button>
       </div>
       <div className="setting">
-        <div>Connect an agent<p>Lets Claude, Cursor and others add and edit your requests over MCP. Auth values and sensitive headers are hidden from them; request bodies aren't.</p></div>
-        <button className="btn outline" aria-haspopup="menu" onClick={(e) => {
+        <div>Connect an agent<p>Lets agents add and edit your requests over MCP. They can't see auth values or sensitive headers, but they can see request bodies.</p></div>
+        <button className="btn outline connect" aria-haspopup="menu" onClick={(e) => {
           const b = e.currentTarget.getBoundingClientRect();
-          setConnect({ x: b.left, y: b.bottom + 4 });
-        }}>Connect</button>
+          setConnect({ x: b.right, y: b.bottom + 4, end: true });
+        }}><AgentStack />Connect<Chevron /></button>
         {connect && <Menu at={connect} onClose={() => setConnect(null)} items={[
-          { label: "Copy Claude Code command", onClick: () => void actions.copyMcp("claude") },
-          { label: "Copy config for other agents", onClick: () => void actions.copyMcp("json") },
+          { label: "Claude Code", hint: "Copy command", icon: <AgentIcon agent="claude" />, className: "tall", onClick: () => void actions.connect("claude") },
+          { label: "Codex", hint: "Copy command", icon: <AgentIcon agent="codex" />, className: "tall", onClick: () => void actions.connect("codex") },
+          { label: "Cursor", hint: "Open Cursor", icon: <AgentIcon agent="cursor" />, className: "tall", onClick: () => void actions.connect("cursor") },
+          { label: "Other agents", hint: "Copy config", icon: <AgentIcon agent="other" />, className: "tall", onClick: () => void actions.connect("other") },
         ]} />}
       </div>
     </Modal>

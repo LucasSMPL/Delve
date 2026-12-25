@@ -1,4 +1,5 @@
 import { toast as sonner } from "sonner";
+import type { Agent } from "../components/AgentIcon";
 import { create } from "zustand";
 import { backend, type Failure, type Res, type Settings } from "./backend";
 import { buildWire } from "./build";
@@ -343,12 +344,20 @@ export const actions = {
       toast.success("Copied as cURL");
     });
   },
-  async copyMcp(kind: "claude" | "json") {
+  async connect(agent: Agent) {
     await attempt(async () => {
+      if (agent === "cursor") {
+        await backend.connectCursor();
+        return toast.success("Confirm the install in Cursor");
+      }
       const path = await backend.mcpPath();
-      const command = `claude mcp add --scope user delve -- '${path.replace(/'/g, `'\\''`)}' mcp`;
-      await backend.copy(kind === "claude" ? command : JSON.stringify({ mcpServers: { delve: { command: path, args: ["mcp"] } } }, null, 2));
-      toast.success(kind === "claude" ? "Copied. Run it in your terminal." : "Copied. Paste it into your agent's MCP settings.");
+      const command = `delve -- '${path.replace(/'/g, `'\\''`)}' mcp`;
+      await backend.copy({
+        claude: `claude mcp add --scope user ${command}`,
+        codex: `codex mcp add ${command}`,
+        other: JSON.stringify({ mcpServers: { delve: { command: path, args: ["mcp"] } } }, null, 2),
+      }[agent]);
+      toast.success(agent === "other" ? "Copied. Paste it into your agent's MCP settings." : "Copied. Run it in your terminal.");
     });
   },
   async copy(text: string, what: string) {

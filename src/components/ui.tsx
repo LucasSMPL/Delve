@@ -9,19 +9,20 @@ export function IconButton({ label, onClick, children, disabled }: { label: stri
   );
 }
 
-export type MenuItem = { label: string; onClick: () => void; className?: string; checked?: boolean } | "-";
+export type MenuItem = { label: string; onClick: () => void; className?: string; checked?: boolean; icon?: ReactNode; hint?: string } | "-";
 
-export function Menu({ at, items, onClose }: { at: { x: number; y: number }; items: MenuItem[]; onClose: () => void }) {
+/** Opens with its left edge at `x`, or its right edge if `end` is set. */
+export function Menu({ at, items, onClose }: { at: { x: number; y: number; end?: boolean }; items: MenuItem[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState(at);
+  const [pos, setPos] = useState<{ x: number; y: number }>(at);
   useLayoutEffect(() => {
     const el = ref.current!;
     const b = el.getBoundingClientRect();
-    setPos({ x: Math.min(at.x, innerWidth - b.width - 8), y: Math.min(at.y, innerHeight - b.height - 8) });
+    setPos({ x: Math.min(at.end ? at.x - b.width : at.x, innerWidth - b.width - 8), y: Math.min(at.y, innerHeight - b.height - 8) });
     const back = document.activeElement as HTMLElement | null;
     (el.querySelector<HTMLElement>('[aria-checked="true"]') ?? el.querySelector<HTMLElement>("button"))?.focus();
     return () => back?.focus?.();
-  }, [at.x, at.y]);
+  }, [at.x, at.y, at.end]);
   const key = (e: React.KeyboardEvent) => {
     if (e.key === "Escape" || e.key === "Tab") {
       e.preventDefault();
@@ -50,7 +51,9 @@ export function Menu({ at, items, onClose }: { at: { x: number; y: number }; ite
               onMouseEnter={(e) => e.currentTarget.focus()}
               onClick={() => (onClose(), it.onClick())}
             >
+              {it.icon}
               {it.label}
+              {it.hint && <span className="hint">{it.hint}</span>}
             </button>
           ),
         )}
@@ -59,6 +62,10 @@ export function Menu({ at, items, onClose }: { at: { x: number; y: number }; ite
     document.body,
   );
 }
+
+export const Chevron = () => (
+  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6" /></svg>
+);
 
 /** A button that shows its current value and opens a menu of choices. */
 export function Picker<T extends string>({ value, options, onChange, label, className }: {
@@ -77,7 +84,7 @@ export function Picker<T extends string>({ value, options, onChange, label, clas
         }}
       >
         {options.find((o) => o.value === value)?.label ?? value}
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+        <Chevron />
       </button>
       {at && <Menu at={at} onClose={() => setAt(null)} items={options.map((o) => ({ label: o.label, className: o.className, checked: o.value === value, onClick: () => onChange(o.value) }))} />}
     </>

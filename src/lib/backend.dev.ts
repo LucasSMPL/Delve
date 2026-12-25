@@ -75,6 +75,7 @@ const commands: Record<string, (a: any) => unknown> = {
   },
   delete_node: (a) => void take(a.id),
   mcp_path: () => "/Applications/Delve.app/Contents/MacOS/Delve",
+  connect_cursor: () => undefined,
   copy_text: (a) => navigator.clipboard.writeText(a.text),
   send_request: async (a) => {
     await new Promise((ok) => setTimeout(ok, 400));

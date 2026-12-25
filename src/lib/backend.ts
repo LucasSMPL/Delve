@@ -61,5 +61,6 @@ export const backend = {
   pickFolder: () => call<string | null>("pick_folder"),
   pickFile: () => call<string | null>("pick_file"),
   mcpPath: () => call<string>("mcp_path"),
+  connectCursor: () => call<void>("connect_cursor"),
   copy: (text: string) => call<void>("copy_text", { text }),
 };

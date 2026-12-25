@@ -99,6 +99,21 @@ fn mcp_path() -> Res<String> {
     Ok(exe)
 }
 
+/// Cursor shows what it's about to add and asks before installing it.
+fn cursor_link(path: &str) -> String {
+    use base64::Engine;
+    let config = serde_json::json!({ "command": path, "args": ["mcp"] }).to_string();
+    // URL-encode the characters of standard base64 that mean something in a query.
+    let config = base64::engine::general_purpose::STANDARD.encode(config).replace('+', "%2B").replace('/', "%2F").replace('=', "%3D");
+    format!("cursor://anysphere.cursor-deeplink/mcp/install?name=delve&config={config}")
+}
+
+#[tauri::command]
+fn connect_cursor() -> Res<()> {
+    let status = std::process::Command::new("/usr/bin/open").arg(cursor_link(&mcp_path()?)).status();
+    status.is_ok_and(|s| s.success()).then_some(()).ok_or("Couldn't open Cursor. Is it installed?".into())
+}
+
 fn data_file(app: &AppHandle, name: &str) -> Res<PathBuf> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -355,6 +370,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            connect_cursor,
             get_settings,
             set_settings,
             load_state,
@@ -380,4 +396,19 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Delve");
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn cursor_link_carries_the_command() {
+        use base64::Engine;
+        let link = super::cursor_link("/Applications/Délve >>> ???.app/Delve");
+        let url = reqwest::Url::parse(&link).unwrap();
+        let get = |k: &str| url.query_pairs().find(|(n, _)| n == k).unwrap().1.into_owned();
+        let config = base64::engine::general_purpose::STANDARD.decode(get("config")).unwrap();
+        let config: serde_json::Value = serde_json::from_slice(&config).unwrap();
+        assert_eq!((url.host_str(), url.path(), get("name").as_str()), (Some("anysphere.cursor-deeplink"), "/mcp/install", "delve"));
+        assert_eq!(config, serde_json::json!({ "command": "/Applications/Délve >>> ???.app/Delve", "args": ["mcp"] }));
+    }
 }
