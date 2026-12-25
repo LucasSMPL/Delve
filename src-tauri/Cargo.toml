@@ -1,0 +1,41 @@
+[package]
+name = "delve"
+version = "0.1.0"
+description = "A local-first HTTP client for macOS"
+edition = "2021"
+license = "MIT"
+
+[lib]
+name = "delve_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+reqwest = { version = "0.13", features = ["gzip", "brotli", "deflate", "zstd", "multipart", "stream"] }
+tokio = { version = "1", features = ["sync", "macros", "time", "fs"] }
+futures-util = "0.3"
+encoding_rs = "0.8"
+base64 = "0.22"
+trash = "5"
+notify = "8"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+strip = true
+
+# Stripping proc-macro dylibs breaks them with the current macOS linker.
+[profile.release.build-override]
+strip = false
+debug = false

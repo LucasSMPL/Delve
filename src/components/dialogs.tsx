@@ -1,0 +1,287 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { backend } from "../lib/backend";
+import { looksLikeCurl, parseCurl } from "../lib/curl";
+import { count, importTexts, type Imported } from "../lib/import";
+import { lookOf, nextLook, type Look } from "../lib/look";
+import { actions, allFolders, allRequests, findNode, run, tabName, toast, useStore } from "../lib/store";
+import { emptyReq } from "../lib/types";
+import { withUrl } from "../lib/url";
+import { LookPicker, ProjectIcon } from "./Look";
+import { Method } from "./Sidebar";
+import { Menu, Modal } from "./ui";
+
+const close = () => useStore.setState({ dialog: null });
+
+export function Dialogs() {
+  const d = useStore((s) => s.dialog);
+  if (!d) return null;
+  if (d.kind === "palette") return <Palette />;
+  if (d.kind === "settings") return <SettingsDialog />;
+  if (d.kind === "import") return <ImportDialog files={d.files} />;
+  if (d.kind === "save") return <SaveDialog tabKey={d.key} thenClose={d.thenClose} />;
+  if (d.kind === "conflict") return <ConflictDialog tabKey={d.key} thenClose={d.thenClose} />;
+  if (d.kind === "project") return <ProjectDialog key={d.id} id={d.id} />;
+  return <CloseDialog tabKey={d.key} />;
+}
+
+const COMMANDS: [string, string, string][] = [
+  ["new-request", "New request", "⌘ T"],
+  ["new-project", "New project", "⇧ ⌘ N"],
+  ["import", "Import from another app", "⌘ O"],
+  ["copy-curl", "Copy as cURL", "⇧ ⌘ C"],
+  ["toggle-layout", "Switch layout", "⌘ \\"],
+  ["toggle-sidebar", "Toggle sidebar", "⌘ B"],
+  ["settings", "Settings", "⌘ ,"],
+];
+
+function Palette() {
+  const [q, setQ] = useState("");
+  const [at, setAt] = useState(0);
+  const tree = useStore((s) => s.tree);
+  const listRef = useRef<HTMLDivElement>(null);
+  const items = useMemo(() => {
+    type Item = { key: string; label: string; hint: string; method?: string; run: () => void };
+    const text = q.trim();
+    if (looksLikeCurl(text)) {
+      return [{ key: "curl", label: "Open this cURL command", hint: "New request", run: () => {
+        try {
+          actions.newTab(parseCurl(text));
+        } catch (e) {
+          toast((e as Error).message);
+        }
+      } }] as Item[];
+    }
+    const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+    const hit = (s: string) => words.every((w) => s.toLowerCase().includes(w));
+    const requests = allRequests(tree).filter(({ node, path }) => hit(`${node.request.method} ${path.join(" ")} ${node.name} ${node.request.url}`)).slice(0, words.length ? 40 : 6)
+      .map(({ node, path }): Item => ({ key: node.id, label: node.name, hint: path.join(" / "), method: node.request.method, run: () => (actions.reveal(node.id), actions.openRequest(node.id)) }));
+    const commands = COMMANDS.filter(([, l]) => hit(l)).map(([id, label, hint]): Item => ({ key: id, label, hint, run: () => run(id) }));
+    const isUrl = /^(https?:\/\/|localhost\b|[\w-]+(\.[\w-]+)+([/:?]|$))\S*$/i.test(text);
+    const url: Item[] = isUrl ? [{ key: "url", label: `Open ${text}`, hint: "New request", run: () => actions.newTab(withUrl(emptyReq(), text)) }] : [];
+    return words.length ? [...url, ...requests, ...commands] : [...commands.slice(0, 3), ...requests, ...commands.slice(3)];
+  }, [q, tree]);
+
+  const go = (i: number) => {
+    const it = items[i];
+    if (!it) return;
+    close();
+    it.run();
+  };
+  useEffect(() => void listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }), [at]);
+  return (
+    <Modal label="Search or run" className="palette" onClose={close}>
+      <input
+        data-autofocus autoFocus value={q} spellCheck={false} autoCapitalize="off" autoCorrect="off" placeholder="Search requests, or paste a URL or cURL command"
+        role="combobox" aria-expanded aria-controls="palette-list"
+        onChange={(e) => (setQ(e.target.value), setAt(0))}
+        // Inputs flatten line breaks, which would glue a multi-line cURL command together.
+        onPaste={(e) => {
+          const t = e.clipboardData.getData("text");
+          if (looksLikeCurl(t)) (e.preventDefault(), setQ(t.replace(/\\\r?\n/g, " ")), setAt(0));
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            if (items.length) setAt((at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length);
+          }
+          if (e.key === "Enter") (e.preventDefault(), go(at));
+        }}
+      />
+      <div className="palette-list" id="palette-list" role="listbox" ref={listRef}>
+        {items.map((it, i) => (
+          <button key={it.key} role="option" tabIndex={-1} aria-selected={i === at} onMouseMove={() => setAt(i)} onClick={() => go(i)}>
+            {it.method && <Method m={it.method} />}<span className="name">{it.label}</span><span className="hint">{it.hint}</span>
+          </button>
+        ))}
+        {!items.length && <p className="none">No requests match.</p>}
+      </div>
+    </Modal>
+  );
+}
+
+function SettingsDialog() {
+  const s = useStore((x) => x.settings);
+  const [connect, setConnect] = useState<{ x: number; y: number } | null>(null);
+  const toggle = (key: "followRedirects" | "verifyTls", label: string, note: string) => (
+    <div className="setting">
+      <div id={key}>{label}<p>{note}</p></div>
+      <button role="switch" aria-checked={s[key]} aria-labelledby={key} className="switch" onClick={() => void actions.settings({ [key]: !s[key] })}><i /></button>
+    </div>
+  );
+  return (
+    <Modal label="Settings" className="settings" onClose={close}>
+      <h2>Settings</h2>
+      <div className="layouts" role="radiogroup" aria-label="Layout">
+        {([["side", "Side by side"], ["stacked", "Stacked"]] as const).map(([id, label]) => (
+          <button key={id} role="radio" aria-checked={s.layout === id} onClick={() => void actions.settings({ layout: id })}>
+            <span className={`preview ${id}`}><i /><b><u /><s><em /><em /></s></b></span>
+            <span className="radio" />{label}
+          </button>
+        ))}
+      </div>
+      {toggle("followRedirects", "Follow redirects", "Show the final response instead of the 3xx.")}
+      {toggle("verifyTls", "Verify TLS certificates", "Turn off to call local servers with self-signed certificates.")}
+      <div className="setting">
+        <div>Projects folder<p className="mono">{s.projectsDir.replace(/^\/Users\/[^/]+/, "~")}</p></div>
+        <button className="btn outline" onClick={async () => {
+          const projectsDir = await backend.pickFolder();
+          if (projectsDir) void actions.settings({ projectsDir });
+        }}>Change</button>
+      </div>
+      <div className="setting">
+        <div>Connect an agent<p>Lets Claude, Cursor and others add and edit your requests over MCP. Auth values and sensitive headers are hidden from them; request bodies aren't.</p></div>
+        <button className="btn outline" aria-haspopup="menu" onClick={(e) => {
+          const b = e.currentTarget.getBoundingClientRect();
+          setConnect({ x: b.left, y: b.bottom + 4 });
+        }}>Connect</button>
+        {connect && <Menu at={connect} onClose={() => setConnect(null)} items={[
+          { label: "Copy Claude Code command", onClick: () => void actions.copyMcp("claude") },
+          { label: "Copy config for other agents", onClick: () => void actions.copyMcp("json") },
+        ]} />}
+      </div>
+    </Modal>
+  );
+}
+
+function ProjectDialog({ id }: { id?: string }) {
+  const tree = useStore((s) => s.tree);
+  const node = id ? findNode(tree, id) : undefined;
+  const [name, setName] = useState(node?.name ?? "");
+  const [look, setLook] = useState<Look>(() => (node?.kind === "folder" ? lookOf(node) : nextLook(tree)));
+  return (
+    <Modal label={id ? "Edit project" : "New project"} className="project-dialog" onClose={close}>
+      <form onSubmit={(e) => (e.preventDefault(), name.trim() && void actions.saveProject(id, name.trim(), look))}>
+        <h2>{id ? "Edit project" : "New project"}</h2>
+        <div className="name-field"><ProjectIcon look={look} size={17} /><input data-autofocus autoFocus value={name} placeholder="Name" aria-label="Name" spellCheck={false} onChange={(e) => setName(e.target.value)} /></div>
+        <LookPicker look={look} onChange={setLook} />
+        <div className="buttons"><button type="button" className="btn ghost" onClick={close}>Cancel</button><button className="btn solid" disabled={!name.trim()}>{id ? "Save" : "Create"}</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+const plural = (n: number, w: string) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
+
+function ImportDialog({ files }: { files?: File[] }) {
+  const [found, setFound] = useState<Imported | null>(null);
+  const [error, setError] = useState("");
+  const [looks, setLooks] = useState<Look[]>([]);
+  const [picking, setPicking] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const read = (texts: string[]) => {
+    try {
+      const r = importTexts(texts);
+      if (!count(r.nodes).requests) throw new Error("There are no requests in that file.");
+      const next: Look[] = [];
+      for (const _ of r.nodes) next.push(nextLook(useStore.getState().tree, next));
+      setLooks(next);
+      setPicking(null);
+      setFound(r);
+      setError("");
+    } catch (e) {
+      setFound(null);
+      setError(e instanceof Error ? e.message : "That file couldn't be read.");
+    }
+  };
+  const readFiles = async (list: File[]) => {
+    if (list.length) read(await Promise.all(list.map((f) => f.text())));
+  };
+  useEffect(() => void (files && readFiles(files)), [files]);
+  const c = found && count(found.nodes);
+  return (
+    <Modal label="Import" className="import" onClose={close}>
+      <h2>Import</h2>
+      {found && c ? (
+        <>
+          <div className="found">
+            {found.nodes.map((n, i) => (
+              <div key={i}>
+                <button className="found-name" aria-expanded={picking === i} title="Change icon and color" onClick={() => setPicking(picking === i ? null : i)}><ProjectIcon look={looks[i]} size={17} /><strong>{n.name}</strong><span className="hint">Icon and color</span></button>
+                {picking === i && <LookPicker look={looks[i]} onChange={(l) => setLooks(looks.map((x, j) => (j === i ? l : x)))} />}
+              </div>
+            ))}
+            <p>{found.source}, {plural(c.requests, "request")}{c.folders > found.nodes.length ? ` in ${plural(c.folders - found.nodes.length, "folder")}` : ""}</p>
+          </div>
+          {found.notes.length > 0 && <ul className="notes">{found.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+          <div className="buttons">
+            <button className="btn ghost" onClick={() => setFound(null)}>Back</button>
+            <button className="btn solid" data-autofocus autoFocus disabled={busy} onClick={async () => (setBusy(true), await actions.importNodes(found.nodes.map((n, i) => (n.kind === "folder" ? { ...n, ...looks[i] } : n))), setBusy(false))}>Import {plural(c.requests, "request")}</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <button className="dropzone" data-autofocus onClick={() => input.current?.click()}>
+            <strong>Choose files, or drop them here</strong>
+            <span>Postman, OpenAPI, Swagger, Insomnia, Bruno or HAR</span>
+          </button>
+          <input ref={input} type="file" multiple hidden onChange={(e) => (void readFiles([...(e.target.files ?? [])]), (e.target.value = ""))} />
+          <textarea className="paste" placeholder="Or paste the contents, or a cURL command" aria-label="Paste to import" spellCheck={false} value=""
+            onChange={() => {}} onPaste={(e) => (e.preventDefault(), read([e.clipboardData.getData("text")]))} />
+          {error && <p className="bad" role="alert">{error}</p>}
+          <p className="note">Variables like {"{{base_url}}"} become their real values. To use a Postman environment, choose its file together with the collection.</p>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+function SaveDialog({ tabKey, thenClose }: { tabKey: string; thenClose?: boolean }) {
+  const tab = useStore((s) => s.tabs.find((t) => t.key === tabKey));
+  const tree = useStore((s) => s.tree);
+  const folders = allFolders(tree);
+  const [name, setName] = useState(tab ? tabName(tab) : "");
+  const [parent, setParent] = useState(folders[0]?.id ?? "");
+  const [project, setProject] = useState("My project");
+  if (!tab) return null;
+  const ok = name.trim() && (parent || project.trim());
+  return (
+    <Modal label="Save request" className="small" onClose={close}>
+      <form onSubmit={(e) => (e.preventDefault(), ok && void actions.saveAs(tabKey, name.trim(), parent || null, project.trim(), thenClose))}>
+        <h2>Save request</h2>
+        <label className="field"><span>Name</span><input data-autofocus autoFocus value={name} onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="field"><span>Save in</span>
+          <select value={parent} onChange={(e) => setParent(e.target.value)}>
+            {folders.map((f) => <option key={f.id} value={f.id}>{"\u00a0\u00a0\u00a0".repeat(f.depth) + f.name}</option>)}
+            <option value="">New project</option>
+          </select>
+        </label>
+        {!parent && <label className="field"><span>Project name</span><input value={project} onChange={(e) => setProject(e.target.value)} /></label>}
+        <div className="buttons"><button type="button" className="btn ghost" onClick={close}>Cancel</button><button className="btn solid" disabled={!ok}>Save</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+function ConflictDialog({ tabKey, thenClose }: { tabKey: string; thenClose?: boolean }) {
+  const tab = useStore((s) => s.tabs.find((t) => t.key === tabKey));
+  if (!tab) return null;
+  return (
+    <Modal label="Request changed" className="conflict" onClose={close}>
+      <h2>"{tabName(tab)}" was changed somewhere else</h2>
+      <p>An agent or another app edited this request after you started. Only one version can be kept.</p>
+      <div className="buttons">
+        <button className="btn ghost" onClick={close}>Cancel</button>
+        <span className="grow" />
+        <button className="btn outline" onClick={() => actions.useFile(tabKey, thenClose)}>Use their version</button>
+        <button className="btn solid" data-autofocus autoFocus onClick={() => (close(), void actions.save(tabKey, thenClose, true))}>Keep mine</button>
+      </div>
+    </Modal>
+  );
+}
+
+function CloseDialog({ tabKey }: { tabKey: string }) {
+  const tab = useStore((s) => s.tabs.find((t) => t.key === tabKey));
+  if (!tab) return null;
+  return (
+    <Modal label="Save changes" className="small" onClose={close}>
+      <h2>Save changes to "{tabName(tab)}"?</h2>
+      <div className="buttons">
+        <button className="btn ghost" onClick={() => (close(), actions.closeTab(tabKey, true))}>Don't save</button>
+        <span className="grow" />
+        <button className="btn outline" onClick={close}>Cancel</button>
+        <button className="btn solid" data-autofocus autoFocus onClick={() => (close(), void actions.save(tabKey, true))}>Save</button>
+      </div>
+    </Modal>
+  );
+}
