@@ -1,3 +1,4 @@
+mod agents;
 mod favicon;
 mod http;
 mod mcp;
@@ -108,6 +109,11 @@ fn cursor_link(path: &str) -> String {
     // URL-encode the characters of standard base64 that mean something in a query.
     let config = base64::engine::general_purpose::STANDARD.encode(config).replace('+', "%2B").replace('/', "%2F").replace('=', "%3D");
     format!("cursor://anysphere.cursor-deeplink/mcp/install?name=delve&config={config}")
+}
+
+#[tauri::command]
+fn list_agents() -> Vec<agents::Agent> {
+    agents::list(&data_dir())
 }
 
 #[tauri::command]
@@ -380,6 +386,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             connect_cursor,
+            list_agents,
             get_settings,
             set_settings,
             load_state,

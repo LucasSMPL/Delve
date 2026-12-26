@@ -273,6 +273,8 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .menu [aria-checked="true"]::after { content: ""; width: 5px; height: 5px; margin-left: auto; border-radius: 50%; background: currentColor; }
 .menu button.tall { height: 36px; padding: 0 10px 0 7px; gap: 10px; }
 .menu .hint { margin-left: auto; padding-left: 28px; font-size: 12px; color: var(--faint); }
+.live { color: var(--ok) !important; }
+.live::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: currentColor; vertical-align: 1.5px; }
 .agent { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 7px; background: #303030; color: #fff; }
 .agent.claude { color: #d97757; }
 .agent.codex { background: linear-gradient(#8f9dff, #4c5cf5); }

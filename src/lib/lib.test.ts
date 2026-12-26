@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildWire } from "./build";
 import { parseCurl, toCurl } from "./curl";
-import { formatJson } from "./format";
+import { ago, formatJson } from "./format";
 import { siteOf } from "./site";
 import { lookOf, nextLook } from "./look";
 import { emptyAuth, emptyReq, row } from "./types";
@@ -75,6 +75,11 @@ describe("formatJson", () => {
     expect(formatJson("<html>")).toBeNull();
     expect(formatJson(" 42 ")).toBe("42");
   });
+});
+
+it("says how long ago", () => {
+  const h = 3600e3;
+  expect([0, 5 * 60e3, 2 * h, 30 * h, 72 * h].map((d) => ago(1e12, 1e12 + d))).toEqual(["just now", "5m ago", "2h ago", "yesterday", "3 days ago"]);
 });
 
 describe("siteOf", () => {

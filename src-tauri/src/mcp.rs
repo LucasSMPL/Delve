@@ -2,6 +2,7 @@
 //! message per line). It edits the same files as the app, which watches them.
 //! There is deliberately no tool that sends a request.
 
+use crate::agents;
 use crate::store::{self, Look, Node};
 use serde::{Deserialize, Deserializer};
 use serde_json::{json, Map, Value};
@@ -801,6 +802,7 @@ pub fn serve() {
         let root = crate::saved_settings().projects_dir;
         store::locked(&crate::data_dir(), || call(&root, tool, input))
     };
+    let mut session = None;
     let mut out = std::io::stdout().lock();
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
@@ -808,7 +810,17 @@ pub fn serve() {
             continue;
         }
         let reply = match serde_json::from_str::<Value>(&line) {
-            Ok(m) => answer(&m, run),
+            Ok(m) => {
+                match m["method"].as_str() {
+                    Some("initialize") => {
+                        let name = m["params"]["clientInfo"]["name"].as_str().unwrap_or_default();
+                        session = agents::Session::open(&crate::data_dir(), name);
+                    }
+                    Some("tools/call") => session.iter().for_each(agents::Session::seen),
+                    _ => {}
+                }
+                answer(&m, run)
+            }
             Err(e) => Some(json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": e.to_string() } })),
         };
         if let Some(r) = reply {

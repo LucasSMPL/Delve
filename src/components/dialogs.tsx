@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { backend } from "../lib/backend";
+import { backend, type AgentState } from "../lib/backend";
 import { looksLikeCurl, parseCurl } from "../lib/curl";
+import { ago } from "../lib/format";
 import { count, importTexts, type Imported } from "../lib/import";
 import { lookOf, nextLook, type Look } from "../lib/look";
 import { actions, allFolders, allRequests, findNode, run, tabName, toast, useStore } from "../lib/store";
 import { emptyReq } from "../lib/types";
 import { withUrl } from "../lib/url";
-import { AgentIcon, AgentStack } from "./AgentIcon";
+import { AgentIcon, AgentStack, type Agent } from "./AgentIcon";
 import { LookPicker, ProjectIcon } from "./Look";
 import { Method } from "./Sidebar";
 import { Chevron, Menu, Modal } from "./ui";
@@ -100,9 +101,46 @@ function Palette() {
   );
 }
 
+const AGENTS: { agent: Agent; label: string; hint: string; is: (name: string) => boolean }[] = [
+  { agent: "claude", label: "Claude Code", hint: "Copy command", is: (n) => n.startsWith("claude-code") },
+  { agent: "codex", label: "Codex", hint: "Copy command", is: (n) => n.startsWith("codex") },
+  { agent: "cursor", label: "Cursor", hint: "Open Cursor", is: (n) => n.startsWith("cursor") },
+];
+
+function ConnectAgent() {
+  const [menu, setMenu] = useState<{ x: number; y: number; end: boolean } | null>(null);
+  const [seen, setSeen] = useState<AgentState[]>([]);
+  useEffect(() => {
+    const look = () => void backend.agents().then(setSeen, () => {});
+    look();
+    const timer = setInterval(look, 2000);
+    return () => clearInterval(timer);
+  }, []);
+  const label = (a: AgentState) => AGENTS.find((k) => k.is(a.name))?.label ?? a.name;
+  const live = [...new Set(seen.filter((a) => a.connected).map(label))];
+  const status = live.length ? `${live.join(", ")} connected` : seen[0] ? `${label(seen[0])} last connected ${ago(seen[0].seen)}` : null;
+  const hint = (k: (typeof AGENTS)[number]) => (seen.some((a) => a.connected && k.is(a.name)) ? <span className="live">Connected</span> : k.hint);
+  return (
+    <div className="setting">
+      <div>
+        Connect an agent
+        <p>Lets agents add and edit your requests over MCP. They can't see auth values or sensitive headers, but they can see request bodies.</p>
+        {status && <p className={live.length ? "live" : ""} role="status">{status}</p>}
+      </div>
+      <button className="btn outline connect" aria-haspopup="menu" onClick={(e) => {
+        const b = e.currentTarget.getBoundingClientRect();
+        setMenu({ x: b.right, y: b.bottom + 4, end: true });
+      }}><AgentStack />Connect<Chevron /></button>
+      {menu && <Menu at={menu} onClose={() => setMenu(null)} items={[
+        ...AGENTS.map((k) => ({ label: k.label, hint: hint(k), icon: <AgentIcon agent={k.agent} />, className: "tall", onClick: () => void actions.connect(k.agent) })),
+        { label: "Other agents", hint: "Copy config", icon: <AgentIcon agent="other" />, className: "tall", onClick: () => void actions.connect("other") },
+      ]} />}
+    </div>
+  );
+}
+
 function SettingsDialog() {
   const s = useStore((x) => x.settings);
-  const [connect, setConnect] = useState<{ x: number; y: number; end: boolean } | null>(null);
   const toggle = (key: "followRedirects" | "verifyTls" | "siteIcons", label: string, note: string) => (
     <div className="setting">
       <div id={key}>{label}<p>{note}</p></div>
@@ -130,19 +168,7 @@ function SettingsDialog() {
           if (projectsDir) void actions.settings({ projectsDir });
         }}>Change</button>
       </div>
-      <div className="setting">
-        <div>Connect an agent<p>Lets agents add and edit your requests over MCP. They can't see auth values or sensitive headers, but they can see request bodies.</p></div>
-        <button className="btn outline connect" aria-haspopup="menu" onClick={(e) => {
-          const b = e.currentTarget.getBoundingClientRect();
-          setConnect({ x: b.right, y: b.bottom + 4, end: true });
-        }}><AgentStack />Connect<Chevron /></button>
-        {connect && <Menu at={connect} onClose={() => setConnect(null)} items={[
-          { label: "Claude Code", hint: "Copy command", icon: <AgentIcon agent="claude" />, className: "tall", onClick: () => void actions.connect("claude") },
-          { label: "Codex", hint: "Copy command", icon: <AgentIcon agent="codex" />, className: "tall", onClick: () => void actions.connect("codex") },
-          { label: "Cursor", hint: "Open Cursor", icon: <AgentIcon agent="cursor" />, className: "tall", onClick: () => void actions.connect("cursor") },
-          { label: "Other agents", hint: "Copy config", icon: <AgentIcon agent="other" />, className: "tall", onClick: () => void actions.connect("other") },
-        ]} />}
-      </div>
+      <ConnectAgent />
     </Modal>
   );
 }

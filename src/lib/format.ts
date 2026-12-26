@@ -57,3 +57,11 @@ export function bytes(n: number) {
 }
 
 export const ms = (n: number) => (n < 1000 ? `${Math.max(1, Math.round(n))} ms` : `${(n / 1000).toFixed(2)} s`);
+
+export function ago(at: number, now = Date.now()) {
+  const m = Math.floor((now - at) / 60e3);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  if (m < 48 * 60) return m < 24 * 60 ? `${Math.floor(m / 60)}h ago` : "yesterday";
+  return `${Math.floor(m / 1440)} days ago`;
+}

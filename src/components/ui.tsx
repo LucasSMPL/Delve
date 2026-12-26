@@ -9,7 +9,7 @@ export function IconButton({ label, onClick, children, disabled }: { label: stri
   );
 }
 
-export type MenuItem = { label: string; onClick: () => void; className?: string; checked?: boolean; icon?: ReactNode; hint?: string } | "-";
+export type MenuItem = { label: string; onClick: () => void; className?: string; checked?: boolean; icon?: ReactNode; hint?: ReactNode } | "-";
 
 /** Opens with its left edge at `x`, or its right edge if `end` is set. */
 export function Menu({ at, items, onClose }: { at: { x: number; y: number; end?: boolean }; items: MenuItem[]; onClose: () => void }) {

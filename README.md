@@ -39,7 +39,7 @@ You can also [build it from source](#development).
 
 > Read the docs at https://example.com/docs and add every endpoint to a new Delve project, grouped in folders.
 
-It works whether or not Delve is open. When it is, changes appear as they're made.
+It works whether or not Delve is open. When it is, changes appear as they're made, and Settings shows which agents are connected.
 
 | Tool | What it does |
 | --- | --- |

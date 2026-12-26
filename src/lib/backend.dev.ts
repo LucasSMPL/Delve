@@ -83,6 +83,10 @@ const commands: Record<string, (a: any) => unknown> = {
   },
   delete_node: (a) => void take(a.id),
   mcp_path: () => "/Applications/Delve.app/Contents/MacOS/Delve",
+  list_agents: () => [
+    { name: "claude-code", connected: true, seen: Date.now() },
+    { name: "cursor-vscode", connected: false, seen: Date.now() - 2 * 3600e3 },
+  ],
   connect_cursor: () => undefined,
   copy_text: (a) => navigator.clipboard.writeText(a.text),
   send_request: async (a) => {

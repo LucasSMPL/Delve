@@ -25,6 +25,13 @@ export interface Res {
   totalMs: number;
 }
 
+export interface AgentState {
+  /** What it calls itself, such as "claude-code". */
+  name: string;
+  connected: boolean;
+  seen: number;
+}
+
 export interface Failure {
   title: string;
   detail: string;
@@ -63,6 +70,7 @@ export const backend = {
   pickFolder: () => call<string | null>("pick_folder"),
   pickFile: () => call<string | null>("pick_file"),
   mcpPath: () => call<string>("mcp_path"),
+  agents: () => call<AgentState[]>("list_agents"),
   connectCursor: () => call<void>("connect_cursor"),
   copy: (text: string) => call<void>("copy_text", { text }),
 };
