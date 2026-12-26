@@ -35,7 +35,7 @@ export interface Req {
 }
 
 export type TreeNode =
-  | { kind: "folder"; id: string; name: string; children: TreeNode[]; icon?: string | null; color?: string | null }
+  | { kind: "folder"; id: string; name: string; children: TreeNode[]; icon?: string | null; color?: string | null; site?: string | null; favicon?: string | null }
   | { kind: "request"; id: string; name: string; request: Req };
 
 export type NewNode =

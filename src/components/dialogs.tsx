@@ -103,7 +103,7 @@ function Palette() {
 function SettingsDialog() {
   const s = useStore((x) => x.settings);
   const [connect, setConnect] = useState<{ x: number; y: number; end: boolean } | null>(null);
-  const toggle = (key: "followRedirects" | "verifyTls", label: string, note: string) => (
+  const toggle = (key: "followRedirects" | "verifyTls" | "siteIcons", label: string, note: string) => (
     <div className="setting">
       <div id={key}>{label}<p>{note}</p></div>
       <button role="switch" aria-checked={s[key]} aria-labelledby={key} className="switch" onClick={() => void actions.settings({ [key]: !s[key] })}><i /></button>
@@ -122,6 +122,7 @@ function SettingsDialog() {
       </div>
       {toggle("followRedirects", "Follow redirects", "Show the final response instead of the 3xx.")}
       {toggle("verifyTls", "Verify TLS certificates", "Turn off to call local servers with self-signed certificates.")}
+      {toggle("siteIcons", "Use website icons", "Get each project's icon from its API's website.")}
       <div className="setting">
         <div>Projects folder<p className="mono">{s.projectsDir.replace(/^\/Users\/[^/]+/, "~")}</p></div>
         <button className="btn outline" onClick={async () => {

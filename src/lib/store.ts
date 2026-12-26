@@ -6,6 +6,7 @@ import { buildWire } from "./build";
 import { looksLikeCurl, parseCurl, toCurl } from "./curl";
 import { nextLook, type Look } from "./look";
 import { emptyReq, normalizeReq, type NewNode, type Req, type TreeNode } from "./types";
+import { siteOf } from "./site";
 import { titleFor } from "./url";
 
 export type Section = "params" | "headers" | "body" | "auth" | "notes";
@@ -61,7 +62,7 @@ interface State {
 
 export const useStore = create<State>(() => ({
   ready: false,
-  settings: { layout: "side", followRedirects: true, verifyTls: true, projectsDir: "" },
+  settings: { layout: "side", followRedirects: true, verifyTls: true, siteIcons: false, projectsDir: "" },
   tree: [],
   tabs: [],
   active: "",
@@ -147,6 +148,30 @@ export function reconcile(tabs: Tab[], tree: TreeNode[], before: TreeNode[] = []
     const outside = mine && (!!t.outside || !t.saved || !same(t.saved, n.request));
     return { ...t, id: n.id, name: n.name, saved: n.request, draft: mine ? t.draft : n.request, outside };
   });
+}
+
+/** Projects whose site was already asked for since launch, so one that doesn't answer isn't asked again and again. */
+const asked = new Set<string>();
+let finding = false;
+async function findIcons() {
+  if (finding) return;
+  finding = true;
+  try {
+    for (;;) {
+      const { tree, settings } = get();
+      if (!settings.siteIcons) return;
+      const next = tree.flatMap((n) => {
+        const site = n.kind === "folder" && !n.site ? siteOf(n) : null;
+        return site && !asked.has(`${n.id} ${site}`) ? [{ id: n.id, site }] : [];
+      })[0];
+      if (!next) return;
+      asked.add(`${next.id} ${next.site}`);
+      // Decoration only: if it fails, the project keeps its icon and nobody needs to hear about it.
+      await backend.findIcon(next.id, next.site).then(actions.sync, () => {});
+    }
+  } finally {
+    finding = false;
+  }
 }
 
 let sessionWrites = false;
@@ -471,6 +496,9 @@ export function focusUrl() {
 }
 
 let timer = 0;
+useStore.subscribe((s, old) => {
+  if (s.tree !== old.tree || s.settings.siteIcons !== old.settings.siteIcons) void findIcons();
+});
 useStore.subscribe((s, p) => {
   if (!sessionWrites || (s.tabs === p.tabs && s.active === p.active && s.open === p.open && s.sidebar === p.sidebar && s.split === p.split)) return;
   clearTimeout(timer);

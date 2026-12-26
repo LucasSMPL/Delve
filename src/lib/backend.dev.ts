@@ -19,7 +19,7 @@ const tree: any[] = new URLSearchParams(location.search).has("empty") ? [] : [
   ] },
   { kind: "folder", id: "Stripe", name: "Stripe", children: [r("Stripe/a.json", "List customers", "GET", "https://api.stripe.com/v1/customers")] },
 ];
-let settings: any = { layout: "side", followRedirects: true, verifyTls: true, projectsDir: "/Users/you/Delve" };
+let settings: any = { layout: "side", followRedirects: true, verifyTls: true, siteIcons: true, projectsDir: "/Users/you/Delve" };
 const state: Record<string, unknown> = {};
 
 function kids(parent: string): any[] {
@@ -55,6 +55,14 @@ const commands: Record<string, (a: any) => unknown> = {
   load_tree: () => structuredClone(tree),
   create_folder: (a) => add(a.parent, { kind: "folder", name: a.name, children: [], ...a.look }),
   set_look: (a) => void Object.assign(kids(parentOf(a.id)).find((n) => n.id === a.id), a.look),
+  find_icon: async (a) => {
+    await new Promise((ok) => setTimeout(ok, 300));
+    const n = kids("").find((n) => n.id === a.id);
+    // Stand-ins: a black logo with nothing behind it, and a colored tile.
+    const art = a.site.includes("github") ? '<circle cx="16" cy="16" r="15"/>' : '<rect width="32" height="32" rx="6" fill="#635bff"/><path d="M9 21q14 3 13-9" stroke="#fff" stroke-width="4" fill="none"/>';
+    Object.assign(n, { site: a.site, favicon: `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">${art}</svg>`)}` });
+    if (!n.icon || n.icon === "box") n.icon = "site";
+  },
   create_request: (a) => add(a.parent, { kind: "request", name: a.name, request: a.request }),
   save_request: (a) => void (kids(parentOf(a.id)).find((n) => n.id === a.id).request = a.request),
   import_nodes: (a) => a.nodes.map((n: any) => add("", n)),

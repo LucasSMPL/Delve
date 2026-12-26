@@ -219,6 +219,10 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .name-field:focus-within { border-color: #6a6a6a; }
 .name-field input { flex: 1; height: 100%; }
 .look { padding-top: 16px; }
+.use-site { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 14px; padding: 9px 12px 9px 11px; border: 1px solid var(--line-strong); border-radius: 8px; }
+.use-site .switch { margin-left: auto; }
+.site-icon { object-fit: contain; border-radius: 3px; }
+.site-icon.tile { padding: 1px; background: #ededed; border-radius: 4px; }
 .swatches, .glyphs { display: grid; grid-template-columns: repeat(9, 36px); justify-content: space-between; }
 .swatches button, .glyphs button { display: grid; place-items: center; height: 36px; border-radius: 9px; }
 .swatches i { width: 18px; height: 18px; border-radius: 50%; }
@@ -315,8 +319,8 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .setting .mono { font-family: var(--mono); overflow-wrap: anywhere; }
 .switch { display: flex; width: 34px; height: 20px; padding: 2px; border-radius: 10px; background: var(--line-strong); flex: none; }
 .switch i { width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform .12s; }
-.switch[aria-checked="true"] { background: var(--ink); }
-.switch[aria-checked="true"] i { background: var(--ground); transform: translateX(14px); }
+.switch[aria-checked="true"], .use-site[aria-checked="true"] .switch { background: var(--ink); }
+.switch[aria-checked="true"] i, .use-site[aria-checked="true"] .switch i { background: var(--ground); transform: translateX(14px); }
 .switch:focus-visible { outline-offset: 2px; }
 .dropzone { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; margin-top: 18px; padding: 36px 16px; border: 1px dashed #4a4a4a; border-radius: 10px; }
 .dropzone:hover { background: var(--hover); border-color: var(--faint); }

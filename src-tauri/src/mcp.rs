@@ -480,7 +480,7 @@ fn ensure_folder(root: &Path, project: &str, folder: &str) -> Res<String> {
 
 fn outline(n: &Node, top: bool) -> Value {
     match n {
-        Node::Folder { id, name, children, look } => {
+        Node::Folder { id, name, children, look, .. } => {
             let mut v = json!({ "id": id, "name": name });
             if top {
                 v["icon"] = json!(look.icon);

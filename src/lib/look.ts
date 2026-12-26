@@ -7,8 +7,10 @@ import type { TreeNode } from "./types";
 
 /** How a project looks in the sidebar. Saved by name, so the palette can change later. */
 export interface Look {
+  /** A name from ICONS, or "site" for `favicon`. */
   icon: string;
   color: string;
+  favicon?: string;
 }
 
 export const COLORS: Record<string, string> = {
@@ -25,9 +27,10 @@ export const ICONS: Record<string, Icon> = {
   chart: ChartBarIcon, send: PaperPlaneTiltIcon, chat: ChatCircleIcon, bot: RobotIcon,
 };
 
-export const lookOf = (n: { icon?: string | null; color?: string | null }): Look => ({
-  icon: n.icon && n.icon in ICONS ? n.icon : "box",
+export const lookOf = (n: { icon?: string | null; color?: string | null; favicon?: string | null }): Look => ({
+  icon: n.icon && (n.icon === "site" ? n.favicon : n.icon in ICONS) ? n.icon : "box",
   color: n.color && n.color in COLORS ? n.color : "gray",
+  favicon: n.favicon ?? undefined,
 });
 
 /** The color fewest projects use, so new ones stand apart without anyone choosing. */

@@ -7,6 +7,7 @@ export interface Settings {
   layout: "side" | "stacked";
   followRedirects: boolean;
   verifyTls: boolean;
+  siteIcons: boolean;
   projectsDir: string;
 }
 
@@ -46,6 +47,7 @@ export const backend = {
   loadTree: () => call<any[]>("load_tree"),
   createFolder: (parent: string, name: string, look?: Look) => call<string>("create_folder", { parent, name, look: look ?? null }),
   setLook: (id: string, look: Look) => call<void>("set_look", { id, look }),
+  findIcon: (id: string, site: string) => call<void>("find_icon", { id, site }),
   createRequest: (parent: string, name: string, request: Req) => call<string>("create_request", { parent, name, request }),
   saveRequest: (id: string, request: Req) => call<void>("save_request", { id, request }),
   importNodes: (nodes: NewNode[]) => call<string[]>("import_nodes", { nodes }),

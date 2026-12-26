@@ -1,6 +1,7 @@
 //! Projects on disk: a project or folder is a directory with a `.delve.json`
 //! marker (display name + child order), a request is one JSON file.
 
+use crate::favicon;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::{
@@ -11,6 +12,7 @@ use std::{
 };
 
 const MARKER: &str = ".delve.json";
+const FAVICON: &str = ".icon";
 const MAX_DEPTH: usize = 24;
 
 type Res<T> = Result<T, String>;
@@ -24,6 +26,9 @@ pub enum Node {
         children: Vec<Node>,
         #[serde(flatten)]
         look: Look,
+        /// Projects only: where its icon was looked up, and the icon as a data: URL.
+        site: Option<String>,
+        favicon: Option<String>,
     },
     Request {
         id: String,
@@ -210,7 +215,8 @@ fn list(dir: &Path, id: &str, depth: usize) -> Vec<Node> {
             let children = if depth < MAX_DEPTH { list(&path, &cid, depth + 1) } else { vec![] };
             let field = |k: &str| marker.get(k).and_then(Value::as_str).map(String::from);
             let look = Look { icon: field("icon"), color: field("color") };
-            out.push(Node::Folder { id: cid, name, children, look });
+            let favicon = if id.is_empty() { read_favicon(&path) } else { None };
+            out.push(Node::Folder { id: cid, name, children, look, site: field("site"), favicon });
         } else if let Some(stem) = file.strip_suffix(".json") {
             let Some(mut request) = read_json(&path) else { continue };
             if !(request["method"].is_string() && request["url"].is_string()) {
@@ -290,6 +296,32 @@ pub fn set_look(root: &Path, id: &str, look: &Look) -> Res<()> {
             if let Some(v) = v {
                 m.insert(k.into(), json!(v));
             }
+        }
+    })
+}
+
+fn read_favicon(dir: &Path) -> Option<String> {
+    let path = dir.join(FAVICON);
+    let meta = fs::symlink_metadata(&path).ok()?;
+    if !meta.is_file() || meta.len() > favicon::MAX_ICON as u64 {
+        return None;
+    }
+    favicon::data_url(&fs::read(&path).ok()?)
+}
+
+/// Remember the lookup, so it happens once. The icon is used unless another was chosen.
+pub fn set_favicon(root: &Path, id: &str, site: &str, icon: Option<&[u8]>) -> Res<()> {
+    let dir = resolve(root, id)?;
+    if id.is_empty() || !dir.is_dir() {
+        return Err("This project's folder was moved or deleted".into());
+    }
+    if let Some(bytes) = icon {
+        write_private(&dir.join(FAVICON), bytes)?;
+    }
+    update_marker(&dir, |m| {
+        m.insert("site".into(), json!(site));
+        if icon.is_some() && matches!(m.get("icon").and_then(Value::as_str), None | Some("box")) {
+            m.insert("icon".into(), json!("site"));
         }
     })
 }
@@ -474,5 +506,24 @@ mod tests {
         .unwrap();
         assert_eq!(import_nodes(t.path(), "", &nodes).unwrap(), vec!["P"]);
         assert!(t.path().join("P/F/R.json").exists());
+    }
+
+    #[test]
+    fn favicon_never_replaces_a_choice() {
+        let t = tempfile::tempdir().unwrap();
+        let r = t.path();
+        let svg = b"<svg xmlns='http://www.w3.org/2000/svg'/>";
+        for (name, chosen, after) in [("A", Some("box"), "site"), ("B", None, "site"), ("C", Some("lock"), "lock")] {
+            let id = create_folder(r, "", name).unwrap();
+            set_look(r, &id, &Look { icon: chosen.map(Into::into), color: None }).unwrap();
+            set_favicon(r, &id, "a.com", Some(svg)).unwrap();
+            let tree = load_tree(r).unwrap();
+            let Node::Folder { look, site, favicon, .. } = tree.iter().find(|n| n.id() == id).unwrap() else { panic!() };
+            assert_eq!((look.icon.as_deref(), site.as_deref()), (Some(after), Some("a.com")));
+            assert!(favicon.as_ref().unwrap().starts_with("data:image/svg+xml;base64,"));
+        }
+        set_favicon(r, "A", "a.com", None).unwrap();
+        assert!(set_favicon(r, "Gone", "a.com", Some(svg)).is_err());
+        assert!(!r.join("Gone").exists());
     }
 }

@@ -1,3 +1,4 @@
+mod favicon;
 mod http;
 mod mcp;
 mod store;
@@ -20,6 +21,7 @@ struct Settings {
     layout: String,
     follow_redirects: bool,
     verify_tls: bool,
+    site_icons: bool,
     projects_dir: PathBuf,
 }
 
@@ -27,7 +29,7 @@ impl Default for Settings {
     fn default() -> Self {
         // Not ~/Documents: that folder is often synced to iCloud, and requests can hold tokens.
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        Settings { layout: "side".into(), follow_redirects: true, verify_tls: true, projects_dir: home.join("Delve") }
+        Settings { layout: "side".into(), follow_redirects: true, verify_tls: true, site_icons: true, projects_dir: home.join("Delve") }
     }
 }
 
@@ -176,6 +178,13 @@ fn create_folder(app: State<App>, parent: String, name: String, look: Option<sto
 #[tauri::command]
 fn set_look(app: State<App>, id: String, look: store::Look) -> Res<()> {
     app.on_disk(|r| store::set_look(r, &id, &look))
+}
+
+/// Look up the icon of the site behind a project's API and save it with the project.
+#[tauri::command]
+async fn find_icon(app: State<'_, App>, id: String, site: String) -> Res<()> {
+    let icon = favicon::find(&site).await?;
+    app.on_disk(|r| store::set_favicon(r, &id, &site, icon.as_deref()))
 }
 
 #[tauri::command]
@@ -378,6 +387,7 @@ pub fn run() {
             load_tree,
             create_folder,
             set_look,
+            find_icon,
             create_request,
             save_request,
             import_nodes,

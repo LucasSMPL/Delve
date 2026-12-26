@@ -63,6 +63,10 @@ Agents can't send or delete requests through Delve.
 > [!WARNING]
 > Tokens and passwords are saved in these files as plain text, readable only by your macOS user. Check a project for them before you push it to a shared repo.
 
+## Website icons
+
+Projects take their icon from the website behind their API: `api.example.com`, then `example.com`. Delve asks that site directly, once, and keeps the icon in the project folder. Local addresses are never asked. You can pick another icon by editing the project, or turn this off in Settings.
+
 ## Development
 
 You need [Rust](https://rustup.rs), [Node.js](https://nodejs.org), [pnpm](https://pnpm.io) and Xcode's command line tools (`xcode-select --install`).

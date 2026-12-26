@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildWire } from "./build";
 import { parseCurl, toCurl } from "./curl";
 import { formatJson } from "./format";
+import { siteOf } from "./site";
 import { lookOf, nextLook } from "./look";
 import { emptyAuth, emptyReq, row } from "./types";
 import { fullUrl, withParams, withUrl } from "./url";
@@ -73,6 +74,18 @@ describe("formatJson", () => {
     );
     expect(formatJson("<html>")).toBeNull();
     expect(formatJson(" 42 ")).toBe("42");
+  });
+});
+
+describe("siteOf", () => {
+  const p = (...urls: string[]): any => ({ kind: "folder", id: "p", name: "p", children: [{ kind: "folder", id: "p/f", name: "f", children: urls.map((url, i) => ({ kind: "request", id: `p/f/${i}`, name: "r", request: emptyReq({ url }) })) }] });
+  it("picks the host most requests use, whatever the path", () => {
+    expect(siteOf(p("https://xyz.com/api/v1/users/{id}"))).toBe("xyz.com");
+    expect(siteOf(p("https://auth.a.com/token", "https://api.b.com/1", "api.b.com:8443/2?u=x.com"))).toBe("api.b.com");
+  });
+  it("ignores local and unfinished URLs", () => {
+    expect(siteOf(p("localhost:3000/a", "http://127.0.0.1/b", "https://nas.local/", "http://[::1]/", "{{base}}/x", "", "db/x"))).toBeNull();
+    expect(siteOf(p("localhost:3000/a", "localhost:3000/b", "https://api.b.com/1"))).toBe("api.b.com");
   });
 });
 
