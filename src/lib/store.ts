@@ -417,7 +417,7 @@ export const actions = {
   },
   async newFolder(parent: string) {
     await attempt(async () => {
-      const id = await backend.createFolder(parent, "New folder");
+      const id = await backend.createFolder(parent, "New Folder");
       await actions.refresh();
       actions.reveal(id);
       set((s) => ({ renaming: id, sidebar: true, open: { ...s.open, [id]: true } }));
@@ -425,7 +425,7 @@ export const actions = {
   },
   async newRequestIn(parent: string) {
     await attempt(async () => {
-      const id = await backend.createRequest(parent, "New request", emptyReq());
+      const id = await backend.createRequest(parent, "New Request", emptyReq());
       await actions.refresh();
       actions.reveal(id);
       actions.openRequest(id);

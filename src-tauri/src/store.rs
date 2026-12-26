@@ -309,7 +309,7 @@ fn read_favicon(dir: &Path) -> Option<String> {
     favicon::data_url(&fs::read(&path).ok()?)
 }
 
-/// Remember the lookup, so it happens once. The icon is used unless another was chosen.
+/// Remember the lookup, so it happens once. Projects that chose an icon keep it.
 pub fn set_favicon(root: &Path, id: &str, site: &str, icon: Option<&[u8]>) -> Res<()> {
     let dir = resolve(root, id)?;
     if id.is_empty() || !dir.is_dir() {
@@ -320,7 +320,7 @@ pub fn set_favicon(root: &Path, id: &str, site: &str, icon: Option<&[u8]>) -> Re
     }
     update_marker(&dir, |m| {
         m.insert("site".into(), json!(site));
-        if icon.is_some() && matches!(m.get("icon").and_then(Value::as_str), None | Some("box")) {
+        if icon.is_some() && !m.contains_key("icon") {
             m.insert("icon".into(), json!("site"));
         }
     })
@@ -513,7 +513,9 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let r = t.path();
         let svg = b"<svg xmlns='http://www.w3.org/2000/svg'/>";
-        for (name, chosen, after) in [("A", Some("box"), "site"), ("B", None, "site"), ("C", Some("lock"), "lock")] {
+        for (name, chosen, after) in
+            [("A", Some("site"), "site"), ("B", None, "site"), ("C", Some("lock"), "lock"), ("D", Some("box"), "box")]
+        {
             let id = create_folder(r, "", name).unwrap();
             set_look(r, &id, &Look { icon: chosen.map(Into::into), color: None }).unwrap();
             set_favicon(r, &id, "a.com", Some(svg)).unwrap();

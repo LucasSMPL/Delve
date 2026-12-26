@@ -1,7 +1,6 @@
 {
   "name": "delve",
   "private": true,
-  "version": "0.1.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -10,7 +9,7 @@
     "test": "vitest run",
     "tauri": "tauri",
     "app:dev": "tauri dev",
-    "app:build": "tauri build && mkdir -p release && cp src-tauri/target/release/bundle/dmg/*.dmg release/"
+    "app:build": "sh scripts/release.sh"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

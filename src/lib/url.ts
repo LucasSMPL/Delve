@@ -62,5 +62,5 @@ export function fullUrl(url: string) {
 export function titleFor(req: Req) {
   const { base } = split(req.url);
   const path = base.replace(/^[a-z]+:\/\//i, "").replace(/\/+$/, "");
-  return path || "New request";
+  return path || "New Request";
 }

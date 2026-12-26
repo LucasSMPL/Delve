@@ -67,5 +67,5 @@ export function importBruno(d: any): Imported {
   if (envs.length > 1) notes.push(`There were ${envs.length} environments. Values came from "${envs[0].name}".`);
   if (skipped.size) notes.push(`Not supported, so left out: ${[...skipped].join(", ")} auth.`);
   if (scripts) notes.push("Scripts and tests were left out.");
-  return { source: "Bruno collection", nodes, notes };
+  return { source: "Bruno Collection", nodes, notes };
 }

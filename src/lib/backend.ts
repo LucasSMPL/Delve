@@ -54,6 +54,7 @@ export const backend = {
   loadTree: () => call<any[]>("load_tree"),
   createFolder: (parent: string, name: string, look?: Look) => call<string>("create_folder", { parent, name, look: look ?? null }),
   setLook: (id: string, look: Look) => call<void>("set_look", { id, look }),
+  previewIcon: (site: string) => call<string | null>("preview_icon", { site }),
   findIcon: (id: string, site: string) => call<void>("find_icon", { id, site }),
   createRequest: (parent: string, name: string, request: Req) => call<string>("create_request", { parent, name, request }),
   saveRequest: (id: string, request: Req) => call<void>("save_request", { id, request }),

@@ -42,7 +42,7 @@ function importHar(d: any): Imported {
     }
     return { kind: "request", name: titleFor(req), request: req };
   });
-  return { source: "HAR recording", nodes: [folder("HAR import", nodes)], notes: [] };
+  return { source: "HAR Recording", nodes: [folder("HAR Import", nodes)], notes: [] };
 }
 
 function one(d: any, env: Vars): Imported[] {
@@ -66,7 +66,7 @@ function one(d: any, env: Vars): Imported[] {
 export function importTexts(sources: string[]): Imported {
   if (sources.length === 1 && looksLikeCurl(sources[0])) {
     const request = parseCurl(sources[0]);
-    return { source: "cURL command", nodes: [folder("cURL import", [{ kind: "request", name: titleFor(request), request }])], notes: [] };
+    return { source: "cURL Command", nodes: [folder("cURL Import", [{ kind: "request", name: titleFor(request), request }])], notes: [] };
   }
   const docs = sources.map(parse);
   const env: Vars = new Map();

@@ -67,12 +67,12 @@ export function App() {
       {s.sidebar && <Sidebar />}
       <main data-layout={s.settings.layout}>
         <div className={`tabstrip ${s.sidebar ? "" : "alone"}`} data-tauri-drag-region>
-          {!s.sidebar && <IconButton label="Show sidebar (⌘B)" onClick={() => run("toggle-sidebar")}><PanelLeft size={15} /></IconButton>}
+          {!s.sidebar && <IconButton label="Show Sidebar (⌘B)" onClick={() => run("toggle-sidebar")}><PanelLeft size={15} /></IconButton>}
           <div className="tabs" role="tablist" data-tauri-drag-region>
             {s.tabs.map((t) => <TabButton key={t.key} tab={t} active={t.key === s.active} />)}
-            <IconButton label="New request (⌘T)" onClick={() => run("new-request")}><Plus size={15} /></IconButton>
+            <IconButton label="New Request (⌘T)" onClick={() => run("new-request")}><Plus size={15} /></IconButton>
           </div>
-          <IconButton label="Switch layout (⌘\)" onClick={() => run("toggle-layout")}>{s.settings.layout === "side" ? <Columns2 size={15} /> : <Rows2 size={15} />}</IconButton>
+          <IconButton label="Switch Layout (⌘\)" onClick={() => run("toggle-layout")}>{s.settings.layout === "side" ? <Columns2 size={15} /> : <Rows2 size={15} />}</IconButton>
         </div>
         {tab && <Workspace key={tab.key} tab={tab} />}
       </main>

@@ -17,9 +17,9 @@ export function Sidebar() {
   return (
     <aside className="sidebar">
       <div className="titlebar" data-tauri-drag-region>
-        <IconButton label="Hide sidebar (⌘B)" onClick={() => run("toggle-sidebar")}><PanelLeft size={15} /></IconButton>
+        <IconButton label="Hide Sidebar (⌘B)" onClick={() => run("toggle-sidebar")}><PanelLeft size={15} /></IconButton>
       </div>
-      <button className="find" onClick={() => run("palette")}><Search size={14} /><span>Search or run</span><kbd>⌘ K</kbd></button>
+      <button className="find" onClick={() => run("palette")}><Search size={14} /><span>Search or Run</span><kbd>⌘ K</kbd></button>
       {side === "projects" ? <Projects /> : <HistoryList />}
       <footer>
         {side === "projects"
@@ -39,17 +39,17 @@ function Projects() {
 
   const add = (e: React.MouseEvent<HTMLElement>) => {
     const b = e.currentTarget.getBoundingClientRect();
-    setMenu({ x: b.left, y: b.bottom + 4, items: [{ label: "New project…", onClick: () => run("new-project") }, { label: "Import…", onClick: () => run("import") }] });
+    setMenu({ x: b.left, y: b.bottom + 4, items: [{ label: "New Project…", onClick: () => run("new-project") }, { label: "Import…", onClick: () => run("import") }] });
   };
   const context = (n: TreeNode, x: number, y: number) =>
     setMenu({
       x, y,
       items: [
         ...(n.kind === "folder"
-          ? [{ label: "New request", onClick: () => void actions.newRequestIn(n.id) }, { label: "New folder", onClick: () => void actions.newFolder(n.id) }, "-" as const]
+          ? [{ label: "New Request", onClick: () => void actions.newRequestIn(n.id) }, { label: "New Folder", onClick: () => void actions.newFolder(n.id) }, "-" as const]
           : [{ label: "Copy as cURL", onClick: () => void actions.copyCurl(n.request) }, { label: "Duplicate", onClick: () => void actions.duplicate(n.id) }, "-" as const]),
         { label: "Rename", onClick: () => useStore.setState({ renaming: n.id }) },
-        ...(n.kind === "folder" && !parentOf(n.id) ? [{ label: "Icon and color…", onClick: () => useStore.setState({ dialog: { kind: "project" as const, id: n.id } }) }] : []),
+        ...(n.kind === "folder" && !parentOf(n.id) ? [{ label: "Icon and Color…", onClick: () => useStore.setState({ dialog: { kind: "project" as const, id: n.id } }) }] : []),
         { label: "Show in Finder", onClick: () => void backend.reveal(n.id) },
         "-",
         { label: "Move to Trash", className: "bad", onClick: () => void actions.remove(n.id) },
@@ -107,12 +107,12 @@ function Projects() {
 
   return (
     <>
-      <div className="side-head"><span>Projects</span><IconButton label="Add a project" onClick={add}><Plus size={15} /></IconButton></div>
+      <div className="side-head"><span>Projects</span><IconButton label="Add a Project" onClick={add}><Plus size={15} /></IconButton></div>
       <div className="tree">
         {tree.length ? render(tree, 0) : (
           <div className="start">
             <p>Projects keep your requests in folders on this Mac.</p>
-            <button className="btn outline" onClick={() => run("new-project")}>New project</button>
+            <button className="btn outline" onClick={() => run("new-project")}>New Project</button>
             <button className="btn outline" onClick={() => run("import")}>Import</button>
           </div>
         )}

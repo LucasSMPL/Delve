@@ -99,6 +99,7 @@ describe("nextLook", () => {
     const p = (color?: string) => ({ kind: "folder" as const, id: "x", name: "x", children: [], color });
     expect(nextLook([]).color).toBe("green");
     expect(nextLook([p("green"), p("pink"), p()], [{ icon: "box", color: "blue" }]).color).toBe("red");
-    expect(lookOf(p("nope"))).toEqual({ icon: "box", color: "gray" });
+    expect(lookOf(p("nope"))).toEqual({ icon: "site", color: "gray" });
+    expect(nextLook([]).icon).toBe("site");
   });
 });

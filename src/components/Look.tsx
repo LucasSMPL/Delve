@@ -39,18 +39,21 @@ export function ProjectIcon({ look, size = 16 }: { look: Look; size?: number }) 
   return <Icon size={size} weight="fill" color={COLORS[look.color]} className="project-icon" aria-hidden />;
 }
 
-export function LookPicker({ look, onChange }: { look: Look; onChange: (l: Look) => void }) {
-  const site = look.icon === "site";
+/** `pending`: a website icon can still be found, once a request has a URL. */
+export function LookPicker({ look, onChange, pending }: { look: Look; onChange: (l: Look) => void; pending: boolean }) {
+  const site = look.icon === "site" && (pending || !!look.favicon);
+  // Until there is a website icon, the box shows in the chosen color.
+  const colored = !(site && look.favicon);
   return (
     <div className="look">
-      {look.favicon && (
+      {(look.favicon || pending) && (
         <button type="button" className="use-site" role="switch" aria-checked={site} onClick={() => onChange({ ...look, icon: site ? "box" : "site" })}>
-          <ProjectIcon look={{ ...look, icon: "site" }} size={18} />Website icon<span className="switch"><i /></span>
+          <ProjectIcon look={{ ...look, icon: "site" }} size={18} />Website Icon{!look.favicon && <span className="hint">Added once a request has a URL</span>}<span className="switch"><i /></span>
         </button>
       )}
       <div className="swatches" role="radiogroup" aria-label="Color">
         {Object.entries(COLORS).map(([name, value]) => (
-          <button key={name} type="button" role="radio" aria-checked={!site && look.color === name} aria-label={name} title={name} onClick={() => onChange({ ...look, icon: site ? "box" : look.icon, color: name })}>
+          <button key={name} type="button" role="radio" aria-checked={colored && look.color === name} aria-label={name} title={name} onClick={() => onChange({ ...look, icon: colored ? look.icon : "box", color: name })}>
             <i style={{ background: value, color: value }} />
           </button>
         ))}

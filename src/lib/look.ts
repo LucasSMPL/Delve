@@ -7,7 +7,7 @@ import type { TreeNode } from "./types";
 
 /** How a project looks in the sidebar. Saved by name, so the palette can change later. */
 export interface Look {
-  /** A name from ICONS, or "site" for `favicon`. */
+  /** A name from ICONS, or "site" for `favicon`, which shows as a box until there is one. */
   icon: string;
   color: string;
   favicon?: string;
@@ -28,7 +28,7 @@ export const ICONS: Record<string, Icon> = {
 };
 
 export const lookOf = (n: { icon?: string | null; color?: string | null; favicon?: string | null }): Look => ({
-  icon: n.icon && (n.icon === "site" ? n.favicon : n.icon in ICONS) ? n.icon : "box",
+  icon: n.icon && n.icon in ICONS ? n.icon : "site",
   color: n.color && n.color in COLORS ? n.color : "gray",
   favicon: n.favicon ?? undefined,
 });
@@ -38,5 +38,5 @@ export function nextLook(tree: TreeNode[], taken: Look[] = []): Look {
   const used = [...tree.map((n) => (n.kind === "folder" ? lookOf(n).color : "")), ...taken.map((l) => l.color)];
   const uses = (c: string) => used.filter((u) => u === c).length;
   const color = Object.keys(COLORS).filter((c) => c !== "gray").reduce((best, c) => (uses(c) < uses(best) ? c : best));
-  return { icon: "box", color };
+  return { icon: "site", color };
 }

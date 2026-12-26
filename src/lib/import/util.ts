@@ -2,7 +2,7 @@ import { emptyAuth, type Auth, type NewNode, type Req, type Row } from "../types
 import { withParams } from "../url";
 
 export interface Imported {
-  /** e.g. "Postman collection" */
+  /** e.g. "Postman Collection" */
   source: string;
   nodes: NewNode[];
   /** Things the user should know didn't come across. */

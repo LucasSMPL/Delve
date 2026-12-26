@@ -75,11 +75,11 @@ function Received({ tab, res }: { tab: Tab; res: Res }) {
           <span className="num">{bytes(res.size)}</span>
           <span className="icons">
             {part === "body" && v.pretty !== null && <button className="text-btn" onClick={() => setRaw(!raw)}>{raw ? "Pretty" : "Raw"}</button>}
-            {part === "body" && !!shown && <IconButton label="Find in response" onClick={() => editor.current?.search()}><Search size={15} /></IconButton>}
+            {part === "body" && !!shown && <IconButton label="Find in Response" onClick={() => editor.current?.search()}><Search size={15} /></IconButton>}
             {part === "headers"
-              ? <IconButton label="Copy headers" onClick={() => actions.copy(res.headers.map(([k, x]) => `${k}: ${x}`).join("\n"), "headers")}><Copy size={15} /></IconButton>
-              : !!shown && <IconButton label="Copy response" onClick={() => actions.copy(shown, res.truncated ? "the part shown" : "response")}><Copy size={15} /></IconButton>}
-            {res.size > 0 && <IconButton label="Save response to a file" onClick={save}><Download size={15} /></IconButton>}
+              ? <IconButton label="Copy Headers" onClick={() => actions.copy(res.headers.map(([k, x]) => `${k}: ${x}`).join("\n"), "headers")}><Copy size={15} /></IconButton>
+              : !!shown && <IconButton label="Copy Response" onClick={() => actions.copy(shown, res.truncated ? "the part shown" : "response")}><Copy size={15} /></IconButton>}
+            {res.size > 0 && <IconButton label="Save Response to a File" onClick={save}><Download size={15} /></IconButton>}
           </span>
         </div>
       </header>
@@ -95,7 +95,7 @@ function Received({ tab, res }: { tab: Tab; res: Res }) {
         ) : (
           <>
             {res.truncated && <div className="banner">Showing the first 5 MB of {bytes(res.size)}.<button className="text-btn" onClick={save}>Save all of it</button></div>}
-            <Editor ref={editor} label="Response body" lang={v.lang} value={shown} />
+            <Editor ref={editor} label="Response Body" lang={v.lang} value={shown} />
           </>
         )}
       </div>

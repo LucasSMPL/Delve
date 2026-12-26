@@ -92,5 +92,5 @@ export function importPostman(d: any, env: Vars): Imported {
   const notes = missingNote(missing);
   if (skipped.size) notes.push(`Not supported, so left out: ${[...skipped].join(", ")}.`);
   if (scripts) notes.push("Scripts and tests were left out.");
-  return { source: "Postman collection", nodes, notes };
+  return { source: "Postman Collection", nodes, notes };
 }

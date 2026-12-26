@@ -40,7 +40,7 @@ function finish(tree: NewNode[], env: any, subs: { name: string; data: any }[], 
   if (subs.length > 1) notes.push(`There were ${subs.length} environments. Values came from "${subs[0].name}".`);
   if (skipped.size) notes.push(`Not supported, so left out: ${[...skipped].join(", ")} auth.`);
   if (other) notes.push(`${other} gRPC or WebSocket request${other > 1 ? "s were" : " was"} left out.`);
-  return { source: "Insomnia export", nodes, notes };
+  return { source: "Insomnia Export", nodes, notes };
 }
 
 export function importInsomnia4(d: any): Imported {
@@ -60,7 +60,7 @@ export function importInsomnia4(d: any): Imported {
     return finish([folder(text(w.name), walk(w._id, emptyAuth()))], base?.data, subs, skipped, 0);
   });
   return {
-    source: "Insomnia export",
+    source: "Insomnia Export",
     nodes: parts.flatMap((p: Imported) => p.nodes),
     notes: [...new Set<string>([...parts.flatMap((p: Imported) => p.notes), ...(other ? [`${other} gRPC or WebSocket requests were left out.`] : [])])],
   };

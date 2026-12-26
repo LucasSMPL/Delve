@@ -57,6 +57,8 @@ struct App {
     running: Mutex<HashMap<String, oneshot::Sender<()>>>,
     /// Full body of each tab's last response, for "Save response".
     bodies: Mutex<HashMap<String, Vec<u8>>>,
+    /// Icons looked up since launch, by site, so importing doesn't fetch what its preview just did.
+    icons: Mutex<HashMap<String, Option<Vec<u8>>>>,
 }
 
 impl App {
@@ -186,10 +188,26 @@ fn set_look(app: State<App>, id: String, look: store::Look) -> Res<()> {
     app.on_disk(|r| store::set_look(r, &id, &look))
 }
 
+async fn site_icon(app: &App, site: &str) -> Res<Option<Vec<u8>>> {
+    let known = app.icons.lock().unwrap().get(site).cloned();
+    if let Some(icon) = known {
+        return Ok(icon);
+    }
+    let icon = favicon::find(site).await?;
+    app.icons.lock().unwrap().insert(site.into(), icon.clone());
+    Ok(icon)
+}
+
+/// The icon as a data: URL, for a project that isn't imported yet.
+#[tauri::command]
+async fn preview_icon(app: State<'_, App>, site: String) -> Res<Option<String>> {
+    Ok(site_icon(&app, &site).await?.and_then(|b| favicon::data_url(&b)))
+}
+
 /// Look up the icon of the site behind a project's API and save it with the project.
 #[tauri::command]
 async fn find_icon(app: State<'_, App>, id: String, site: String) -> Res<()> {
-    let icon = favicon::find(&site).await?;
+    let icon = site_icon(&app, &site).await?;
     app.on_disk(|r| store::set_favicon(r, &id, &site, icon.as_deref()))
 }
 
@@ -297,7 +315,10 @@ fn copy_text(text: String) -> Res<()> {
 fn menu(h: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, label: &str, key: &str| MenuItem::with_id(h, id, label, true, Some(key));
     let sep = || PredefinedMenuItem::separator(h);
-    let about = AboutMetadata { version: Some(env!("CARGO_PKG_VERSION").into()), ..Default::default() };
+    // Releases are called 1.0, not 1.0.0. An empty second version hides macOS's "(build)".
+    let version = env!("CARGO_PKG_VERSION");
+    let version = version.strip_suffix(".0").unwrap_or(version);
+    let about = AboutMetadata { version: Some(version.into()), short_version: Some(String::new()), ..Default::default() };
     Menu::with_items(
         h,
         &[
@@ -394,6 +415,7 @@ pub fn run() {
             load_tree,
             create_folder,
             set_look,
+            preview_icon,
             find_icon,
             create_request,
             save_request,

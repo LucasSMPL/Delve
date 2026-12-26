@@ -165,7 +165,7 @@ export function importOpenApi(d: any): Imported {
   if (needsAuth) notes.push("Specs don't include credentials, so add yours under Auth.");
   if (unsupported.size) notes.push(`Not supported, so left out: ${[...unsupported].join(", ")} auth.`);
   return {
-    source: v2 ? "Swagger 2 spec" : "OpenAPI spec",
+    source: v2 ? "Swagger 2 Spec" : "OpenAPI Spec",
     nodes: [folder(text(d.info?.title), [...[...groups].map(([n, c]) => folder(n, c)), ...loose])],
     notes,
   };

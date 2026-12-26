@@ -47,6 +47,12 @@ const take = (id: string) => {
   return l.splice(l.findIndex((n) => n.id === id), 1)[0];
 };
 
+// Stand-ins: a black logo with nothing behind it, and a colored tile.
+const logo = (site: string) => {
+  const art = site.includes("github") ? '<circle cx="16" cy="16" r="15"/>' : '<rect width="32" height="32" rx="6" fill="#635bff"/><path d="M9 21q14 3 13-9" stroke="#fff" stroke-width="4" fill="none"/>';
+  return `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">${art}</svg>`)}`;
+};
+
 const commands: Record<string, (a: any) => unknown> = {
   get_settings: () => settings,
   set_settings: (a) => void (settings = a.settings),
@@ -55,13 +61,14 @@ const commands: Record<string, (a: any) => unknown> = {
   load_tree: () => structuredClone(tree),
   create_folder: (a) => add(a.parent, { kind: "folder", name: a.name, children: [], ...a.look }),
   set_look: (a) => void Object.assign(kids(parentOf(a.id)).find((n) => n.id === a.id), a.look),
+  preview_icon: async (a) => {
+    await new Promise((ok) => setTimeout(ok, 300));
+    return logo(a.site);
+  },
   find_icon: async (a) => {
     await new Promise((ok) => setTimeout(ok, 300));
     const n = kids("").find((n) => n.id === a.id);
-    // Stand-ins: a black logo with nothing behind it, and a colored tile.
-    const art = a.site.includes("github") ? '<circle cx="16" cy="16" r="15"/>' : '<rect width="32" height="32" rx="6" fill="#635bff"/><path d="M9 21q14 3 13-9" stroke="#fff" stroke-width="4" fill="none"/>';
-    Object.assign(n, { site: a.site, favicon: `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">${art}</svg>`)}` });
-    if (!n.icon || n.icon === "box") n.icon = "site";
+    Object.assign(n, { site: a.site, favicon: logo(a.site), icon: n.icon ?? "site" });
   },
   create_request: (a) => add(a.parent, { kind: "request", name: a.name, request: a.request }),
   save_request: (a) => void (kids(parentOf(a.id)).find((n) => n.id === a.id).request = a.request),

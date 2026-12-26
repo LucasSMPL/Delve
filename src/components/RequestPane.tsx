@@ -8,7 +8,7 @@ import { BulkEdit, KeyValue } from "./KeyValue";
 import { Picker, Tabs } from "./ui";
 
 const BODY: { value: BodyType; label: string }[] = [
-  { value: "none", label: "No body" },
+  { value: "none", label: "No Body" },
   { value: "json", label: "JSON" },
   { value: "form", label: "Form" },
   { value: "multipart", label: "Multipart" },
@@ -16,10 +16,10 @@ const BODY: { value: BodyType; label: string }[] = [
   { value: "text", label: "Text" },
 ];
 const AUTH: { value: AuthType; label: string }[] = [
-  { value: "none", label: "No auth" },
-  { value: "bearer", label: "Bearer token" },
+  { value: "none", label: "No Auth" },
+  { value: "bearer", label: "Bearer Token" },
   { value: "basic", label: "Basic" },
-  { value: "apikey", label: "API key" },
+  { value: "apikey", label: "API Key" },
 ];
 
 export function RequestPane({ tab }: { tab: Tab }) {
@@ -49,23 +49,23 @@ export function RequestPane({ tab }: { tab: Tab }) {
           ]}
         />
         <div className="pane-tools">
-          {table && <button className="text-btn" onClick={() => setBulk(!bulk)}>{bulk ? "Edit as table" : "Edit as text"}</button>}
+          {table && <button className="text-btn" onClick={() => setBulk(!bulk)}>{bulk ? "Edit as Table" : "Edit as Text"}</button>}
           {section === "body" && (
             <>
               {r.body.type === "json" && r.body.text && <button className="text-btn" onClick={format}>Format</button>}
-              <Picker label="Body type" value={r.body.type} options={BODY} onChange={(type) => edit((x) => ({ ...x, body: { ...x.body, type } }))} />
+              <Picker label="Body Type" value={r.body.type} options={BODY} onChange={(type) => edit((x) => ({ ...x, body: { ...x.body, type } }))} />
             </>
           )}
-          {section === "auth" && <Picker label="Auth type" value={r.auth.type} options={AUTH} onChange={(type) => edit((x) => ({ ...x, auth: { ...x.auth, type } }))} />}
+          {section === "auth" && <Picker label="Auth Type" value={r.auth.type} options={AUTH} onChange={(type) => edit((x) => ({ ...x, auth: { ...x.auth, type } }))} />}
         </div>
       </header>
       <div className="pane-body">
         {table && bulk && (
-          <BulkEdit key={section} noun={section === "params" ? "param" : "header"} rows={r[section]}
+          <BulkEdit key={section} noun={section === "params" ? "Param" : "Header"} rows={r[section]}
             onChange={(rows) => edit((x) => (section === "params" ? withParams(x, rows) : { ...x, headers: rows }))} />
         )}
-        {section === "params" && !bulk && <KeyValue noun="param" rows={r.params} onChange={(p) => edit((x) => withParams(x, p))} />}
-        {section === "headers" && !bulk && <KeyValue noun="header" rows={r.headers} onChange={(headers) => edit((x) => ({ ...x, headers }))} />}
+        {section === "params" && !bulk && <KeyValue noun="Param" rows={r.params} onChange={(p) => edit((x) => withParams(x, p))} />}
+        {section === "headers" && !bulk && <KeyValue noun="Header" rows={r.headers} onChange={(headers) => edit((x) => ({ ...x, headers }))} />}
         {section === "body" && <BodyEditor body={r.body} onChange={(b) => edit((x) => ({ ...x, body: { ...x.body, ...b } }))} />}
         {section === "notes" && (
           <textarea className="notes-field" value={r.notes} aria-label="Notes" placeholder="Limits, scopes, anything worth remembering about this request"
@@ -87,9 +87,9 @@ function BodyEditor({ body, onChange }: { body: Req["body"]; onChange: (b: Parti
     );
   }
   if (body.type === "form" || body.type === "multipart") {
-    return <KeyValue noun="field" files={body.type === "multipart"} rows={body.fields} onChange={(fields) => onChange({ fields })} />;
+    return <KeyValue noun="Field" files={body.type === "multipart"} rows={body.fields} onChange={(fields) => onChange({ fields })} />;
   }
-  return <Editor label="Request body" lang={body.type} value={body.text} onChange={(text) => onChange({ text })} placeholder={body.type === "json" ? '{ "name": "value" }' : ""} />;
+  return <Editor label="Request Body" lang={body.type} value={body.text} onChange={(text) => onChange({ text })} placeholder={body.type === "json" ? '{ "name": "value" }' : ""} />;
 }
 
 function AuthEditor({ auth, onChange }: { auth: Auth; onChange: (a: Partial<Auth>) => void }) {
@@ -110,7 +110,7 @@ function AuthEditor({ auth, onChange }: { auth: Auth; onChange: (a: Partial<Auth
           {field("Value", "value")}
           <div className="field">
             <span>Send in</span>
-            <Picker label="Send in" value={auth.in} options={[{ value: "header", label: "Header" }, { value: "query", label: "Query string" }]} onChange={(v) => onChange({ in: v })} />
+            <Picker label="Send In" value={auth.in} options={[{ value: "header", label: "Header" }, { value: "query", label: "Query String" }]} onChange={(v) => onChange({ in: v })} />
           </div>
         </>
       )}

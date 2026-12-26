@@ -551,8 +551,6 @@ fn call(root: &Path, tool: &str, input: Value) -> Res<Value> {
             #[serde(deny_unknown_fields)]
             struct A {
                 name: String,
-                icon: Option<String>,
-                color: Option<String>,
             }
             let a: A = args(input)?;
             let name = a.name.trim();
@@ -564,11 +562,11 @@ fn call(root: &Path, tool: &str, input: Value) -> Res<Value> {
                 return Err(format!("A project named \"{name}\" already exists, with id \"{}\"", n.id()));
             }
             let uses = |c: &str| tree.iter().filter(|n| matches!(n, Node::Folder { look, .. } if look.color.as_deref() == Some(c))).count();
-            let color = a.color.or_else(|| COLORS[1..].iter().min_by_key(|c| uses(c)).map(|c| c.to_string()));
-            let look = look(a.icon.or(Some("box".into())), color)?;
+            let color = COLORS[1..].iter().min_by_key(|c| uses(c)).map(|c| c.to_string());
+            let look = Look { icon: Some("site".into()), color };
             let id = store::create_folder(root, "", name)?;
             store::set_look(root, &id, &look)?;
-            Ok(json!({ "id": id, "icon": look.icon, "color": look.color }))
+            Ok(json!({ "id": id }))
         }
         "add_requests" => {
             #[derive(Deserialize)]
@@ -751,8 +749,8 @@ fn tools() -> Value {
           "description": "Full details of requests by id. Saved credentials show as __HIDDEN__.",
           "inputSchema": { "type": "object", "required": ["ids"], "additionalProperties": false, "properties": { "ids": { "type": "array", "items": { "type": "string" }, "maxItems": MAX_BATCH } } } },
         { "name": "create_project", "title": "Create a project", "annotations": hints(false, false),
-          "description": "Creates an empty project, usually one per API. Pick an icon that suits it; leave color out to get one that stands apart.",
-          "inputSchema": { "type": "object", "required": ["name"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "icon": { "enum": ICONS }, "color": { "enum": COLORS } } } },
+          "description": "Creates an empty project, usually one per API. It gets the icon of the API's website by itself.",
+          "inputSchema": { "type": "object", "required": ["name"], "additionalProperties": false, "properties": { "name": { "type": "string" } } } },
         { "name": "add_requests", "title": "Add requests", "annotations": hints(false, true),
           "description": "Adds many requests to a project in one call. A method and URL the project already has is skipped and reported.",
           "inputSchema": { "type": "object", "required": ["project", "requests"], "additionalProperties": false, "properties": {
@@ -837,7 +835,7 @@ mod tests {
 
     fn setup() -> tempfile::TempDir {
         let t = tempfile::tempdir().unwrap();
-        call(t.path(), "create_project", json!({ "name": "Shop", "icon": "card" })).unwrap();
+        call(t.path(), "create_project", json!({ "name": "Shop" })).unwrap();
         t
     }
     fn read(root: &Path, id: &str) -> Value {
