@@ -70,7 +70,7 @@ You need [Rust](https://rustup.rs), [Node.js](https://nodejs.org), [pnpm](https:
 ```sh
 pnpm install
 pnpm app:dev      # run the app
-pnpm app:build    # build the app and DMG into src-tauri/target/release/bundle
+pnpm app:build    # build the DMG into release/
 pnpm dev          # only the UI, in a browser at localhost:1430, on made-up data
 ```
 
