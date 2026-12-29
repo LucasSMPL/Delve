@@ -45,13 +45,15 @@ function importHar(d: any): Imported {
   return { source: "HAR Recording", nodes: [folder("HAR Import", nodes)], notes: [] };
 }
 
-function one(d: any, env: Vars): Imported[] {
+function one(d: any, env: Vars, from?: string): Imported[] {
   if (isPostman(d)) return [importPostman(d, env)];
   // Postman's "Export data" dump holds everything in one file.
   if (Array.isArray(d?.collections) && d.collections.some(isPostman)) {
     return d.collections.filter(isPostman).map((c: any) => importPostman(c, env));
   }
-  if (isOpenApi(d)) return [importOpenApi(d)];
+  if (isOpenApi(d)) return [importOpenApi(d, from)];
+  // Some APIs answer everything as { success, data }, their spec too.
+  if (isOpenApi(d?.data)) return [importOpenApi(d.data, from)];
   if (isInsomnia4(d)) return [importInsomnia4(d)];
   if (isInsomnia5(d)) return [importInsomnia5(d)];
   if (isBruno(d)) return [importBruno(d)];
@@ -62,8 +64,8 @@ function one(d: any, env: Vars): Imported[] {
   throw new Error("Delve doesn't recognize that file. It reads Postman, OpenAPI, Swagger, Insomnia, Bruno and HAR exports.");
 }
 
-/** Files are read together so a Postman environment can fill in its collection. */
-export function importTexts(sources: string[]): Imported {
+/** Files are read together so a Postman environment can fill in its collection. `from` is the link they came from. */
+export function importTexts(sources: string[], from?: string): Imported {
   if (sources.length === 1 && looksLikeCurl(sources[0])) {
     const request = parseCurl(sources[0]);
     return { source: "cURL Command", nodes: [folder("cURL Import", [{ kind: "request", name: titleFor(request), request }])], notes: [] };
@@ -75,7 +77,7 @@ export function importTexts(sources: string[]): Imported {
     return !isPostmanEnv(d);
   });
   if (!rest.length) throw new Error("That's a Postman environment. Choose it together with its collection to fill in the values.");
-  const parts = rest.flatMap((d) => one(d, env));
+  const parts = rest.flatMap((d) => one(d, env, from));
   return {
     source: [...new Set(parts.map((p) => p.source))].join(", "),
     nodes: parts.flatMap((p) => p.nodes),

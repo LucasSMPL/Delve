@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { emptyAuth, row, type NewNode, type Req } from "../types";
 import { count, importTexts } from "./index";
+import { emptyReq } from "../types";
+import { groupByPath } from "./group";
+import { linkUrl, looksLikeLink, tokenHeader } from "./link";
 
 const run = (...docs: unknown[]) => importTexts(docs.map((d) => (typeof d === "string" ? d : JSON.stringify(d))));
 function find(nodes: NewNode[], name: string): Req {
@@ -135,5 +138,55 @@ environments: { data: { host: "https://base" }, subEnvironments: [{ name: Prod, 
     expect(count(run("curl https://a.co").nodes).requests).toBe(1);
     expect(() => run({ hello: 1 })).toThrow(/doesn't recognize/);
     expect(() => run("just words")).toThrow(/doesn't recognize/);
+  });
+});
+
+describe("links", () => {
+  const spec = (over: object) => JSON.stringify({ openapi: "3.0.0", info: { title: "T" }, paths: { "/a/{id}": { get: {} } }, ...over });
+  const url = (r: any) => r.nodes[0].children[0].request.url;
+
+  it("tells a link from anything else you can paste", () => {
+    for (const s of ["https://a.com/v1/docs/openapi", " http://localhost:3000/spec.json\n", "api.a.com/openapi.yaml", "localhost:3000/x"]) expect(looksLikeLink(s)).toBe(true);
+    for (const s of ["curl https://a.com", "{}", "openapi: 3.0.0", "openapi: 3.0.0\nx: https://a.com/", "hello"]) expect(looksLikeLink(s)).toBe(false);
+    expect(linkUrl("api.a.com/x")).toBe("https://api.a.com/x");
+    expect(linkUrl("localhost:3000/x")).toBe("http://localhost:3000/x");
+    expect(linkUrl("https://github.com/o/r/blob/main/a/b.yaml")).toBe("https://raw.githubusercontent.com/o/r/main/a/b.yaml");
+  });
+
+  it("sends a token the way it was written", () => {
+    expect(tokenHeader(" abc ")).toEqual(["Authorization", "Bearer abc"]);
+    expect(tokenHeader("Bearer abc")).toEqual(["Authorization", "Bearer abc"]);
+    expect(tokenHeader("X-API-Key: abc")).toEqual(["X-API-Key", "abc"]);
+    expect(tokenHeader("  ")).toBe(null);
+  });
+
+  it("finds the server from the link when the spec leaves it out", () => {
+    const from = "https://api.a.com/v1/docs/openapi";
+    expect(url(importTexts([spec({ servers: [{ url: "/v1/" }] })], from))).toBe("https://api.a.com/v1/a/{id}");
+    expect(url(importTexts([spec({ servers: [{ url: "https://b.com" }] })], from))).toBe("https://b.com/a/{id}");
+    const bare = importTexts([spec({})], from);
+    expect(url(bare)).toBe("https://api.a.com/a/{id}");
+    expect(bare.notes[0]).toContain("api.a.com");
+    expect(url(importTexts([`{"success":true,"data":${spec({})}}`], from))).toBe("https://api.a.com/a/{id}");
+    expect(url(importTexts([spec({ servers: [{ url: "/v1" }] })]))).toBe("/v1/a/{id}");
+  });
+});
+
+describe("grouping by path", () => {
+  const project = (...urls: string[]) => ({ kind: "folder" as const, name: "P", children: urls.map((u) => ({ kind: "request" as const, name: u, request: emptyReq({ url: `https://a.com${u}` }) })) });
+  const shape = (nodes: any) => nodes?.[0].children.map((n: any) => (n.kind === "folder" ? `${n.name} ${n.children.length}` : n.name));
+  const many = ["/api/v1/customers", "/api/v1/customers/{id}", "/api/v1/customers/{id}/cards?x=/no", "/api/v1/payment_intents", "/api/v1/payment_intents/{id}", "/api/v1/Orders.json", "/api/v1/orders/5", "/api/v1/apiKeys", "/api/v1/apiKeys/:id", "/api/v1/balance", "/api/v1/"];
+
+  it("sorts a long list and leaves single requests out", () => {
+    expect(shape(groupByPath([project(...many)]))).toEqual(["Customers 3", "Payment Intents 2", "Orders 2", "Api Keys 2", "/api/v1/balance", "/api/v1/"]);
+  });
+  it("looks past what every path shares", () => {
+    expect(shape(groupByPath([project(...many.slice(0, 10).map((u) => `/store${u}`), "/store/x")]))?.[0]).toBe("Customers 3");
+  });
+  it("leaves short lists, existing folders and single topics alone", () => {
+    expect(groupByPath([project(...many.slice(0, 10))])).toBe(null);
+    const p = project(...many);
+    expect(groupByPath([{ ...p, children: [...p.children, { kind: "folder", name: "F", children: [] }] }])).toBe(null);
+    expect(groupByPath([project(...Array.from({ length: 12 }, (_, i) => `/users/{id}/${i}`))])).toBe(null);
   });
 });

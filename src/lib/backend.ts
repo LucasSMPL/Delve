@@ -1,4 +1,4 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import type { Wire } from "./build";
 import type { Look } from "./look";
 import type { NewNode, Req } from "./types";
@@ -8,6 +8,7 @@ export interface Settings {
   followRedirects: boolean;
   verifyTls: boolean;
   siteIcons: boolean;
+  checkUpdates: boolean;
   projectsDir: string;
 }
 
@@ -59,6 +60,8 @@ export const backend = {
   createRequest: (parent: string, name: string, request: Req) => call<string>("create_request", { parent, name, request }),
   saveRequest: (id: string, request: Req) => call<void>("save_request", { id, request }),
   importNodes: (nodes: NewNode[]) => call<string[]>("import_nodes", { nodes }),
+  fetchFile: (url: string, header: [string, string] | null, verifyTls: boolean) =>
+    call<{ status: number; url: string; text: string }>("fetch_file", { url, header, verifyTls }),
   rename: (id: string, name: string) => call<string>("rename_node", { id, name }),
   move: (id: string, parent: string, before: string | null) => call<string>("move_node", { id, parent, before }),
   remove: (id: string) => call<void>("delete_node", { id }),
@@ -73,5 +76,15 @@ export const backend = {
   mcpPath: () => call<string>("mcp_path"),
   agents: () => call<AgentState[]>("list_agents"),
   connectCursor: () => call<void>("connect_cursor"),
+  version: () => call<string>("app_version"),
+  checkUpdate: () => call<string | null>("check_update"),
+  installUpdate: (onProgress: (done: number) => void) => {
+    if (!inApp) return call<void>("install_update", { onProgress });
+    const progress = new Channel<number>();
+    progress.onmessage = onProgress;
+    return call<void>("install_update", { progress });
+  },
+  restart: () => call<void>("restart_app"),
+  showRelease: () => call<void>("show_release"),
   copy: (text: string) => call<void>("copy_text", { text }),
 };

@@ -90,6 +90,7 @@ export function importPostman(d: any, env: Vars): Imported {
   // As in Postman, an environment's value wins over the collection's.
   const { nodes, missing } = fillNodes(tree, new Map([...postmanVars(d), ...env]));
   const notes = missingNote(missing);
+  if (notes.length) notes.push("If you use a Postman environment, choose its file together with this one.");
   if (skipped.size) notes.push(`Not supported, so left out: ${[...skipped].join(", ")}.`);
   if (scripts) notes.push("Scripts and tests were left out.");
   return { source: "Postman Collection", nodes, notes };

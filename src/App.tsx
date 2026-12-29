@@ -1,5 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
-import { CircleAlert, CircleCheck, Columns2, PanelLeft, Plus, Rows2, TriangleAlert, X } from "lucide-react";
+import { CircleAlert, CircleCheck, Columns2, Copy, PanelLeft, Plus, Rows2, TriangleAlert, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Toaster } from "sonner";
 import { Dialogs } from "./components/dialogs";
@@ -8,7 +8,7 @@ import { ResponsePane } from "./components/ResponsePane";
 import { Method, Sidebar } from "./components/Sidebar";
 import { IconButton, Picker } from "./components/ui";
 import { inApp } from "./lib/backend";
-import { actions, activeTab, isDirty, run, tabName, toast, useStore, type Tab } from "./lib/store";
+import { actions, activeTab, checkDaily, isDirty, run, tabName, toast, useStore, type Tab } from "./lib/store";
 import { METHODS } from "./lib/types";
 import { withUrl } from "./lib/url";
 
@@ -22,7 +22,7 @@ export function App() {
   const tab = activeTab(s);
 
   useEffect(() => {
-    void actions.start().catch((e) => (useStore.setState({ ready: true }), toast.error(String(e))));
+    void actions.start().catch((e) => (useStore.setState({ ready: true }), toast.error(String(e)))).then(checkDaily);
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.key === "Tab") {
         e.preventDefault();
@@ -39,11 +39,11 @@ export function App() {
       if (id) (e.preventDefault(), e.stopPropagation(), run(id, "key"));
     };
     // Projects are plain files, so they may have changed while we were in the background.
-    const focus = () => useStore.getState().ready && void actions.sync();
+    const focus = () => useStore.getState().ready && (checkDaily(), void actions.sync());
     const files = (e: DragEvent) => {
       if (!e.dataTransfer?.types.includes("Files")) return;
       e.preventDefault();
-      if (e.type === "drop") useStore.setState({ dialog: { kind: "import", files: [...e.dataTransfer.files] } });
+      if (e.type === "drop") useStore.setState({ dialog: { kind: "project", files: [...e.dataTransfer.files] } });
     };
     window.addEventListener("keydown", key, true);
     window.addEventListener("focus", focus);
@@ -129,7 +129,7 @@ function Workspace({ tab }: { tab: Tab }) {
             onKeyDown={(e) => e.key === "Enter" && !e.metaKey && void actions.send(tab.key)}
           />
         </div>
-        <button className="btn outline curl" onClick={() => run("copy-curl")}>Copy as cURL</button>
+        <button className="btn outline curl" title="Copy as cURL (⇧⌘C)" aria-label="Copy as cURL" onClick={() => run("copy-curl")}><Copy size={14} />cURL</button>
         <button className="btn solid" title="⌘↵" onClick={() => void actions.send(tab.key)}>Send</button>
       </div>
       <div className="panes" ref={panes} style={{ "--split": `${split * 100}%` } as React.CSSProperties}>

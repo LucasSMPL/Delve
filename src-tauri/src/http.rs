@@ -195,6 +195,54 @@ pub async fn send(req: WireRequest) -> Result<(WireResponse, Vec<u8>), Failure> 
     ))
 }
 
+/// Far beyond any real API spec.
+const MAX_FILE: usize = 50 * 1024 * 1024;
+
+#[derive(Serialize, Debug)]
+pub struct Fetched {
+    pub status: u16,
+    /// Where it ended up after redirects.
+    pub url: String,
+    pub text: String,
+}
+
+/// Download a file to import. `header` is what the user gave to get past a login.
+pub async fn fetch(url: &str, header: Option<(String, String)>, verify_tls: bool) -> Result<Fetched, Failure> {
+    // reqwest only drops the standard credentials when it's sent to another host, so stop there instead.
+    let secret = header.is_some();
+    let policy = redirect::Policy::custom(move |a| {
+        let moved = a.previous().first().is_some_and(|first| first.origin() != a.url().origin());
+        if a.previous().len() > 10 {
+            a.error("too many redirects")
+        } else if secret && moved {
+            a.stop()
+        } else {
+            a.follow()
+        }
+    });
+    let client = Client::builder()
+        .user_agent(concat!("Delve/", env!("CARGO_PKG_VERSION")))
+        .redirect(policy)
+        .tls_danger_accept_invalid_certs(!verify_tls)
+        .connect_timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(60))
+        .build()?;
+    let mut req = client.get(url).header("accept", "application/json, application/yaml, */*;q=0.8");
+    if let Some((name, value)) = header {
+        req = req.header(name, value);
+    }
+    let mut res = req.send().await?;
+    let (status, url) = (res.status().as_u16(), res.url().to_string());
+    let mut bytes = Vec::new();
+    while let Some(chunk) = res.chunk().await? {
+        bytes.extend_from_slice(&chunk);
+        if bytes.len() > MAX_FILE {
+            return Err(Failure::new("That file is too large to import", "The limit is 50 MB."));
+        }
+    }
+    Ok(Fetched { status, url, text: String::from_utf8_lossy(&bytes).into_owned() })
+}
+
 fn decode(bytes: &[u8], mime: &str) -> (Option<String>, bool) {
     let truncated = bytes.len() > PREVIEW;
     let head = &bytes[..bytes.len().min(PREVIEW)];
@@ -288,6 +336,23 @@ mod tests {
         assert_eq!(e.title, "Nothing is listening there");
         let e = send(wire("not a url".into(), WireBody::None)).await.unwrap_err();
         assert_eq!(e.title, "That request isn't valid");
+    }
+
+    #[tokio::test]
+    async fn fetches_files_and_keeps_tokens_on_their_host() {
+        let token = || Some(("X-Api-Key".to_string(), "abc".to_string()));
+        let (url, h) = serve(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\n{}").await;
+        let r = fetch(&url, token(), true).await.unwrap();
+        assert_eq!((r.status, r.text.as_str(), r.url.as_str()), (200, "{}", url.as_str()));
+        assert!(h.await.unwrap().contains("x-api-key: abc"));
+
+        for secret in [false, true] {
+            let (other, h) = serve(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\n{}").await;
+            let reply = format!("HTTP/1.1 302 Found\r\nlocation: {other}\r\ncontent-length: 0\r\n\r\n");
+            let (url, _h) = serve(Box::leak(reply.into_boxed_str()).as_bytes()).await;
+            let r = fetch(&url, token().filter(|_| secret), true).await.unwrap();
+            assert_eq!((r.status, h.is_finished()), if secret { (302, false) } else { (200, r.status == 200 && h.is_finished()) });
+        }
     }
 
     #[test]

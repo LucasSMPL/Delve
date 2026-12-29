@@ -6,7 +6,8 @@ export const isOpenApi = (d: any) => !!d?.paths && (typeof d.openapi === "string
 
 const VERBS = ["get", "post", "put", "patch", "delete", "head", "options"];
 
-export function importOpenApi(d: any): Imported {
+/** `from` is the link the spec was downloaded from. A spec may give its server relative to that. */
+export function importOpenApi(d: any, from?: string): Imported {
   const v2 = !d.openapi;
   const notes: string[] = [];
 
@@ -59,13 +60,15 @@ export function importOpenApi(d: any): Imported {
     return e?.value;
   };
 
+  const absolute = (url: string) => (from && /^(\/(?!\/)|$)/.test(url) ? new URL(from).origin + url : url);
   const serverUrl = (servers: any): string => {
     const s = list(servers)[0];
     return text(s?.url).replace(/\{([^}]+)\}/g, (all, k) => s.variables?.[k]?.default ?? all).replace(/\/$/, "");
   };
-  const base = v2
+  const named = v2
     ? d.host ? `${list(d.schemes).includes("https") || !d.schemes ? "https" : d.schemes[0]}://${d.host}${text(d.basePath).replace(/\/$/, "")}` : text(d.basePath).replace(/\/$/, "")
     : serverUrl(d.servers);
+  const base = absolute(named);
 
   const schemes = (v2 ? d.securityDefinitions : d.components?.securitySchemes) ?? {};
   const unsupported = new Set<string>();
@@ -95,7 +98,7 @@ export function importOpenApi(d: any): Imported {
       return Array.isArray(v) ? v.map(text).join(",") : text(v);
     };
     const own = v2 ? "" : serverUrl(op.servers ?? item.servers);
-    let url = (own || base) + path;
+    let url = (own ? absolute(own) : base) + path;
     for (const p of params.filter((p) => p.in === "path")) {
       // Only documented examples; otherwise leave {id} visible.
       const v = p.example ?? firstExample(p) ?? deref(p.schema).example ?? p["x-example"];
@@ -162,6 +165,7 @@ export function importOpenApi(d: any): Imported {
     }
   }
   if (!/^https?:\/\//i.test(base)) notes.push("The spec doesn't name a server, so add the host to each URL.");
+  else if (!named) notes.push(`The spec doesn't name a server, so its requests go to ${new URL(base).host}, where it came from.`);
   if (needsAuth) notes.push("Specs don't include credentials, so add yours under Auth.");
   if (unsupported.size) notes.push(`Not supported, so left out: ${[...unsupported].join(", ")} auth.`);
   return {

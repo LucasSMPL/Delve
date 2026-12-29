@@ -3,6 +3,7 @@ mod favicon;
 mod http;
 mod mcp;
 mod store;
+mod update;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -23,6 +24,7 @@ struct Settings {
     follow_redirects: bool,
     verify_tls: bool,
     site_icons: bool,
+    check_updates: bool,
     projects_dir: PathBuf,
 }
 
@@ -30,7 +32,14 @@ impl Default for Settings {
     fn default() -> Self {
         // Not ~/Documents: that folder is often synced to iCloud, and requests can hold tokens.
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        Settings { layout: "side".into(), follow_redirects: true, verify_tls: true, site_icons: true, projects_dir: home.join("Delve") }
+        Settings {
+            layout: "side".into(),
+            follow_redirects: true,
+            verify_tls: true,
+            site_icons: true,
+            check_updates: true,
+            projects_dir: home.join("Delve"),
+        }
     }
 }
 
@@ -248,6 +257,12 @@ fn reveal_node(app: State<App>, id: String) -> Res<()> {
     Ok(())
 }
 
+/// Download an API spec to import from a link.
+#[tauri::command]
+async fn fetch_file(url: String, header: Option<(String, String)>, verify_tls: bool) -> Result<http::Fetched, http::Failure> {
+    http::fetch(&url, header, verify_tls).await
+}
+
 #[tauri::command]
 async fn send_request(app: State<'_, App>, tab: String, request: http::WireRequest) -> Result<http::WireResponse, http::Failure> {
     let (tx, rx) = oneshot::channel();
@@ -328,6 +343,7 @@ fn menu(h: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
                 true,
                 &[
                     &PredefinedMenuItem::about(h, None, Some(about))?,
+                    &MenuItem::with_id(h, "check-updates", "Check for Updates…", true, None::<&str>)?,
                     &sep()?,
                     &item("settings", "Settings…", "Cmd+,")?,
                     &sep()?,
@@ -395,7 +411,9 @@ fn menu(h: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(App::default())
+        .manage(update::Found::default())
         .menu(menu)
         .on_menu_event(|app, e| {
             let _ = app.emit("menu", e.id().as_ref());
@@ -406,6 +424,11 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            update::check_update,
+            update::install_update,
+            update::restart_app,
+            update::show_release,
+            update::app_version,
             connect_cursor,
             list_agents,
             get_settings,
@@ -420,6 +443,7 @@ pub fn run() {
             create_request,
             save_request,
             import_nodes,
+            fetch_file,
             rename_node,
             move_node,
             delete_node,

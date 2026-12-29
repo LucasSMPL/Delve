@@ -31,6 +31,10 @@ You can also [build it from source](#development).
 | Bruno | JSON export |
 | Other | HAR files, or a pasted cURL command |
 
+You can also paste a link to an API spec, such as `https://api.example.com/openapi.json`. If it needs a token, Delve asks for it, uses it for the download and doesn't save it.
+
+If an API comes as one long list, Delve can group it into folders by path.
+
 `{{variables}}` are replaced with their exported values. For a Postman environment, choose its file together with the collection. Scripts and tests aren't imported.
 
 ## Connect an agent
@@ -67,6 +71,10 @@ Agents can't send or delete requests through Delve.
 
 Projects take their icon from the website behind their API: `api.example.com`, then `example.com`. Delve asks that site directly, once, and keeps the icon in the project folder. Local addresses are never asked. You can pick another icon by editing the project, or turn this off in Settings.
 
+## Updates
+
+Delve asks GitHub once a day whether there's a newer release. Nothing is downloaded until you click **Update**, and only files signed with Delve's own key are installed. You can turn the check off in Settings.
+
 ## Development
 
 You need [Rust](https://rustup.rs), [Node.js](https://nodejs.org), [pnpm](https://pnpm.io) and Xcode's command line tools (`xcode-select --install`).
@@ -91,6 +99,7 @@ src-tauri/src/
   http.rs       sending requests, timing, decoding
   store.rs      projects on disk
   mcp.rs        MCP server
+  update.rs     updates from GitHub releases
   lib.rs        commands, menu, settings
 ```
 

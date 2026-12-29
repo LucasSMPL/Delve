@@ -65,3 +65,6 @@ export function ago(at: number, now = Date.now()) {
   if (m < 48 * 60) return m < 24 * 60 ? `${Math.floor(m / 60)}h ago` : "yesterday";
   return `${Math.floor(m / 1440)} days ago`;
 }
+
+/** Releases are called 1.1, not 1.1.0. */
+export const shortVersion = (v: string) => v.replace(/^(\d+\.\d+)\.0$/, "$1");

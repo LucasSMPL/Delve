@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { backend, type Failure, type Res, type Settings } from "./backend";
 import { buildWire } from "./build";
 import { looksLikeCurl, parseCurl, toCurl } from "./curl";
+import { shortVersion } from "./format";
 import { nextLook, type Look } from "./look";
 import { emptyReq, normalizeReq, type NewNode, type Req, type TreeNode } from "./types";
 import { siteOf } from "./site";
@@ -38,12 +39,11 @@ export interface HistoryItem {
 export type Dialog =
   | { kind: "palette" }
   | { kind: "settings" }
-  | { kind: "import"; files?: File[] }
   | { kind: "save"; key: string; thenClose?: boolean }
   | { kind: "close"; key: string }
   | { kind: "conflict"; key: string; thenClose?: boolean }
   /** A new project, or the look of an existing one. */
-  | { kind: "project"; id?: string };
+  | { kind: "project"; id?: string; importing?: boolean; files?: File[] };
 
 interface State {
   ready: boolean;
@@ -58,11 +58,12 @@ interface State {
   history: HistoryItem[];
   dialog: Dialog | null;
   renaming: string | null;
+  update: { version: string; state: "found" | "installing" | "ready"; done: number } | null;
 }
 
 export const useStore = create<State>(() => ({
   ready: false,
-  settings: { layout: "side", followRedirects: true, verifyTls: true, siteIcons: false, projectsDir: "" },
+  settings: { layout: "side", followRedirects: true, verifyTls: true, siteIcons: false, checkUpdates: false, projectsDir: "" },
   tree: [],
   tabs: [],
   active: "",
@@ -73,6 +74,7 @@ export const useStore = create<State>(() => ({
   history: [],
   dialog: null,
   renaming: null,
+  update: null,
 }));
 
 const get = useStore.getState;
@@ -479,6 +481,37 @@ export const actions = {
     });
   },
 
+  /** `asked` from the menu or Settings, which want an answer either way. */
+  async checkUpdate(asked = false) {
+    if (get().update?.state === "installing" || get().update?.state === "ready") return asked ? set({ sidebar: true }) : undefined;
+    checkedAt = Date.now();
+    try {
+      const version = await backend.checkUpdate();
+      set((s) => ({ update: version ? { version, state: "found", done: 0 } : null, sidebar: s.sidebar || (asked && !!version) }));
+      if (asked && !version) toast.success(`Delve ${shortVersion(await backend.version())} is the latest version`);
+    } catch (e) {
+      // Being offline is no reason to interrupt anyone.
+      if (asked) toast.error(message(e));
+    }
+  },
+  async installUpdate() {
+    const { update } = get();
+    if (update?.state !== "found") return;
+    set({ update: { ...update, state: "installing", done: 0 } });
+    try {
+      await backend.installUpdate((done) => set((s) => (s.update?.state === "installing" ? { update: { ...s.update, done } } : {})));
+      set({ update: { ...update, state: "ready", done: 1 } });
+    } catch (e) {
+      set({ update });
+      toast.error(message(e));
+    }
+  },
+  async restart() {
+    // Open tabs are saved a moment after each change.
+    await new Promise((ok) => setTimeout(ok, 400));
+    await backend.restart();
+  },
+
   async settings(over: Partial<Settings>) {
     const settings = { ...get().settings, ...over };
     await attempt(async () => {
@@ -494,6 +527,11 @@ export function focusUrl() {
   el?.focus();
   el?.select();
 }
+
+let checkedAt = 0;
+const DAY = 24 * 3600e3;
+/** At launch, then at most once a day. */
+export const checkDaily = () => void (get().settings.checkUpdates && Date.now() - checkedAt > DAY && actions.checkUpdate());
 
 let timer = 0;
 useStore.subscribe((s, old) => {
@@ -520,9 +558,10 @@ export function run(id: string, source: "menu" | "key" | "ui" = "ui") {
   switch (id) {
     case "new-request": return actions.newTab();
     case "new-project": return set({ dialog: { kind: "project" } });
-    case "import": return set({ dialog: { kind: "import" } });
+    case "import": return set({ dialog: { kind: "project", importing: true } });
     case "settings": return set({ dialog: { kind: "settings" } });
     case "palette": return set({ dialog: s.dialog?.kind === "palette" ? null : { kind: "palette" } });
+    case "check-updates": return void actions.checkUpdate(true);
     case "toggle-sidebar": return set({ sidebar: !s.sidebar });
     case "toggle-layout": return void actions.settings({ layout: s.settings.layout === "side" ? "stacked" : "side" });
     case "close-tab": return s.dialog ? set({ dialog: null }) : actions.closeTab(s.active);

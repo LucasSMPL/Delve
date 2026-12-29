@@ -19,7 +19,7 @@ const tree: any[] = new URLSearchParams(location.search).has("empty") ? [] : [
   ] },
   { kind: "folder", id: "Stripe", name: "Stripe", children: [r("Stripe/a.json", "List customers", "GET", "https://api.stripe.com/v1/customers")] },
 ];
-let settings: any = { layout: "side", followRedirects: true, verifyTls: true, siteIcons: true, projectsDir: "/Users/you/Delve" };
+let settings: any = { layout: "side", followRedirects: true, verifyTls: true, siteIcons: true, checkUpdates: true, projectsDir: "/Users/you/Delve" };
 const state: Record<string, unknown> = {};
 
 function kids(parent: string): any[] {
@@ -73,6 +73,18 @@ const commands: Record<string, (a: any) => unknown> = {
   create_request: (a) => add(a.parent, { kind: "request", name: a.name, request: a.request }),
   save_request: (a) => void (kids(parentOf(a.id)).find((n) => n.id === a.id).request = a.request),
   import_nodes: (a) => a.nodes.map((n: any) => add("", n)),
+  fetch_file: async (a) => {
+    await new Promise((ok) => setTimeout(ok, 400));
+    if (a.url.includes("fail")) throw { title: "Couldn't find that host", detail: "nodename nor servname provided, or not known" };
+    if (a.url.includes("private") && a.header?.[1] !== "Bearer good") return { status: 401, url: a.url, text: "{}" };
+    if (a.url.includes("page")) return { status: 200, url: a.url, text: "<!doctype html><title>Docs</title>" };
+    if (a.url.includes("missing")) return { status: 404, url: a.url, text: "" };
+    if (a.url.includes("flat")) {
+      const paths = Object.fromEntries(["customers", "customers/{id}", "payment_intents", "payment_intents/{id}", "refunds", "refunds/{id}", "balance"].map((p) => [`/v1/${p}`, { get: { summary: `Get ${p}` }, post: p.includes("{") ? { summary: `Update ${p}` } : undefined }]));
+      return { status: 200, url: a.url, text: JSON.stringify({ openapi: "3.0.0", info: { title: "Flat API" }, servers: [{ url: "https://api.flat.com" }], paths: { ...paths, "/v1/events": { get: { summary: "Events" } }, "/v1/files": { get: { summary: "Files" } } } }) };
+    }
+    return { status: 200, url: a.url, text: JSON.stringify({ openapi: "3.0.0", info: { title: "Linked API" }, servers: [{ url: "/v1" }], paths: { "/a": { get: { summary: "A" } } } }) };
+  },
   rename_node: (a) => {
     const l = kids(parentOf(a.id));
     const i = l.findIndex((n) => n.id === a.id);
@@ -95,6 +107,18 @@ const commands: Record<string, (a: any) => unknown> = {
     { name: "cursor-vscode", connected: false, seen: Date.now() - 2 * 3600e3 },
   ],
   connect_cursor: () => undefined,
+  app_version: () => "1.1.0",
+  // `?update` has one, `?update=bad` can't install it.
+  check_update: async () => {
+    await new Promise((ok) => setTimeout(ok, 300));
+    return new URLSearchParams(location.search).has("update") ? "1.2.0" : null;
+  },
+  install_update: async (a) => {
+    for (let i = 0; i <= 10; i++) (await new Promise((ok) => setTimeout(ok, 60)), a.onProgress(i / 10));
+    if (location.search.includes("bad")) throw "That update isn't signed by Delve, so it wasn't installed.";
+  },
+  restart_app: () => location.reload(),
+  show_release: () => undefined,
   copy_text: (a) => navigator.clipboard.writeText(a.text),
   send_request: async (a) => {
     await new Promise((ok) => setTimeout(ok, 400));
@@ -112,5 +136,5 @@ const commands: Record<string, (a: any) => unknown> = {
 };
 
 export async function devCall(cmd: string, args: any = {}) {
-  return commands[cmd]?.(structuredClone(args));
+  return commands[cmd]?.(cmd === "install_update" ? args : structuredClone(args));
 }

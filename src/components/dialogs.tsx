@@ -1,17 +1,15 @@
-import { ClipboardPaste, Columns2, Download, FileDown, FilePlus, FolderPlus, Globe, PanelLeft, Settings, Terminal, type LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Columns2, Download, FilePlus, FolderPlus, Globe, PanelLeft, RefreshCw, Settings, Terminal, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { backend, type AgentState } from "../lib/backend";
 import { looksLikeCurl, parseCurl } from "../lib/curl";
-import { ago } from "../lib/format";
-import { count, importTexts, type Imported } from "../lib/import";
+import { ago, shortVersion } from "../lib/format";
 import { lookOf, nextLook, type Look } from "../lib/look";
 import { actions, allFolders, allRequests, findNode, run, tabName, toast, useStore } from "../lib/store";
-import { siteOf } from "../lib/site";
 import { emptyReq } from "../lib/types";
 import { withUrl } from "../lib/url";
 import { AgentIcon, AgentStack, type Agent } from "./AgentIcon";
-import { FORMATS } from "./FormatIcon";
 import { LookPicker, ProjectIcon } from "./Look";
+import { NewProject } from "./NewProject";
 import { Method } from "./Sidebar";
 import { Chevron, Menu, Modal } from "./ui";
 
@@ -22,21 +20,21 @@ export function Dialogs() {
   if (!d) return null;
   if (d.kind === "palette") return <Palette />;
   if (d.kind === "settings") return <SettingsDialog />;
-  if (d.kind === "import") return <ImportDialog files={d.files} />;
   if (d.kind === "save") return <SaveDialog tabKey={d.key} thenClose={d.thenClose} />;
   if (d.kind === "conflict") return <ConflictDialog tabKey={d.key} thenClose={d.thenClose} />;
-  if (d.kind === "project") return <ProjectDialog key={d.id} id={d.id} />;
+  if (d.kind === "project") return d.id ? <EditProject key={d.id} id={d.id} /> : <NewProject files={d.files} importing={d.importing} />;
   return <CloseDialog tabKey={d.key} />;
 }
 
 const COMMANDS: [string, string, string, LucideIcon][] = [
   ["new-request", "Create New Request", "⌘ T", FilePlus],
   ["new-project", "Create New Project", "⇧ ⌘ N", FolderPlus],
-  ["import", "Import from Another App", "⌘ O", Download],
+  ["import", "Import a Link or File", "⌘ O", Download],
   ["copy-curl", "Copy as cURL", "⇧ ⌘ C", Terminal],
   ["toggle-layout", "Switch Layout", "⌘ \\", Columns2],
   ["toggle-sidebar", "Toggle Sidebar", "⌘ B", PanelLeft],
   ["settings", "Settings", "⌘ ,", Settings],
+  ["check-updates", "Check for Updates", "", RefreshCw],
 ];
 
 function Palette() {
@@ -149,9 +147,12 @@ function ConnectAgent() {
 
 function SettingsDialog() {
   const s = useStore((x) => x.settings);
-  const toggle = (key: "followRedirects" | "verifyTls" | "siteIcons", label: string, note: string) => (
+  const [version, setVersion] = useState("");
+  useEffect(() => void backend.version().then(setVersion, () => {}), []);
+  const toggle = (key: "followRedirects" | "verifyTls" | "siteIcons" | "checkUpdates", label: string, note: string, extra?: ReactNode) => (
     <div className="setting">
       <div id={key}>{label}<p>{note}</p></div>
+      {extra}
       <button role="switch" aria-checked={s[key]} aria-labelledby={key} className="switch" onClick={() => void actions.settings({ [key]: !s[key] })}><i /></button>
     </div>
   );
@@ -169,6 +170,9 @@ function SettingsDialog() {
       {toggle("followRedirects", "Follow Redirects", "Show the final response instead of the 3xx.")}
       {toggle("verifyTls", "Verify TLS Certificates", "Turn off to call local servers with self-signed certificates.")}
       {toggle("siteIcons", "Use Website Icons", "Get each project's icon from its API's website.")}
+      {toggle("checkUpdates", "Check for Updates", `Ask GitHub once a day.${version && ` You have Delve ${shortVersion(version)}.`}`, (
+        <button className="btn outline push" onClick={() => void actions.checkUpdate(true)}>Check Now</button>
+      ))}
       <div className="setting">
         <div>Projects Folder<p className="mono">{s.projectsDir.replace(/^\/Users\/[^/]+/, "~")}</p></div>
         <button className="btn outline" onClick={async () => {
@@ -181,108 +185,20 @@ function SettingsDialog() {
   );
 }
 
-function ProjectDialog({ id }: { id?: string }) {
+function EditProject({ id }: { id: string }) {
   const tree = useStore((s) => s.tree);
-  const node = id ? findNode(tree, id) : undefined;
+  const node = findNode(tree, id);
   const [name, setName] = useState(node?.name ?? "");
   const siteIcons = useStore((s) => s.settings.siteIcons);
   const [look, setLook] = useState<Look>(() => (node?.kind === "folder" ? lookOf(node) : nextLook(tree)));
   return (
-    <Modal label={id ? "Edit Project" : "New Project"} className="project-dialog" onClose={close}>
+    <Modal label="Edit Project" className="project-dialog" onClose={close}>
       <form onSubmit={(e) => (e.preventDefault(), name.trim() && void actions.saveProject(id, name.trim(), look))}>
-        <h2>{id ? "Edit Project" : "New Project"}</h2>
+        <h2>Edit Project</h2>
         <div className="name-field"><ProjectIcon look={look} size={17} /><input data-autofocus autoFocus value={name} placeholder="Name" aria-label="Name" spellCheck={false} onChange={(e) => setName(e.target.value)} /></div>
         <LookPicker look={look} onChange={setLook} pending={siteIcons && !(node?.kind === "folder" && node.site)} />
-        <div className="buttons"><button type="button" className="btn ghost" onClick={close}>Cancel</button><button className="btn solid" disabled={!name.trim()}>{id ? "Save" : "Create"}</button></div>
+        <div className="buttons"><button type="button" className="btn ghost" onClick={close}>Cancel</button><button className="btn solid" disabled={!name.trim()}>Save</button></div>
       </form>
-    </Modal>
-  );
-}
-
-const plural = (n: number, w: string) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
-
-function ImportDialog({ files }: { files?: File[] }) {
-  const [found, setFound] = useState<Imported | null>(null);
-  const [error, setError] = useState("");
-  const siteIcons = useStore((s) => s.settings.siteIcons);
-  const [looks, setLooks] = useState<Look[]>([]);
-  const [picking, setPicking] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [over, setOver] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const read = (texts: string[]) => {
-    try {
-      const r = importTexts(texts);
-      if (!count(r.nodes).requests) throw new Error("There are no requests in that file.");
-      const next: Look[] = [];
-      for (const _ of r.nodes) next.push(nextLook(useStore.getState().tree, next));
-      setLooks(next);
-      setPicking(null);
-      setFound(r);
-      setError("");
-    } catch (e) {
-      setFound(null);
-      setError(e instanceof Error ? e.message : "That file couldn't be read.");
-    }
-  };
-  const readFiles = async (list: File[]) => {
-    if (list.length) read(await Promise.all(list.map((f) => f.text())));
-  };
-  useEffect(() => void (files && readFiles(files)), [files]);
-  useEffect(() => {
-    if (!found || !siteIcons) return;
-    let current = true;
-    found.nodes.forEach((n, i) => {
-      const site = siteOf(n);
-      if (!site) return;
-      const show = (favicon: string | null) => favicon && current && setLooks((all) => all.map((l, j) => (j === i ? { ...l, favicon } : l)));
-      // Without one, the project just keeps its box.
-      void backend.previewIcon(site).then(show, () => {});
-    });
-    return () => void (current = false);
-  }, [found, siteIcons]);
-  const c = found && count(found.nodes);
-  return (
-    <Modal label="Import" className="import" onClose={close}>
-      <h2>Import</h2>
-      {found && c ? (
-        <>
-          <div className="found">
-            {found.nodes.map((n, i) => (
-              <div key={i}>
-                <button className="found-name" aria-expanded={picking === i} title="Change Icon and Color" onClick={() => setPicking(picking === i ? null : i)}><ProjectIcon look={looks[i]} size={17} /><strong>{n.name}</strong><span className="hint">Icon and Color</span></button>
-                {picking === i && <LookPicker look={looks[i]} pending={siteIcons} onChange={(l) => setLooks(looks.map((x, j) => (j === i ? l : x)))} />}
-              </div>
-            ))}
-            <p>{found.source}, {plural(c.requests, "request")}{c.folders > found.nodes.length ? ` in ${plural(c.folders - found.nodes.length, "folder")}` : ""}</p>
-          </div>
-          {found.notes.length > 0 && <ul className="notes">{found.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
-          <div className="buttons">
-            <button className="btn ghost" onClick={() => setFound(null)}>Back</button>
-            <button className="btn solid" data-autofocus autoFocus disabled={busy} onClick={async () => (setBusy(true), await actions.importNodes(found.nodes.map((n, i) => (n.kind === "folder" ? { ...n, icon: looks[i].icon, color: looks[i].color } : n))), setBusy(false))}>Import {plural(c.requests, "Request")}</button>
-          </div>
-        </>
-      ) : (
-        <>
-          <button className={`dropzone ${over ? "over" : ""}`} data-autofocus onClick={() => input.current?.click()} onDragOver={() => setOver(true)} onDragLeave={() => setOver(false)} onDrop={() => setOver(false)}>
-            <span className="drop-icon"><FileDown size={20} /></span>
-            <strong>{over ? "Drop to Import" : "Drop Files Here"}</strong>
-            <span>{over ? "Delve will show you what it found first" : "or click to choose them"}</span>
-            <span className="formats">
-              {FORMATS.map((f) => <span key={f.name}><svg width="14" height="14" viewBox="0 0 24 24" fill={f.color} aria-hidden><path d={f.path} /></svg>{f.name}</span>)}
-              <span>HAR</span>
-            </span>
-          </button>
-          <input ref={input} type="file" multiple hidden onChange={(e) => (void readFiles([...(e.target.files ?? [])]), (e.target.value = ""))} />
-          <div className="paste">
-            <ClipboardPaste size={16} />
-            <textarea rows={1} placeholder="Or paste a file's contents or a cURL command" aria-label="Paste to Import" spellCheck={false} value=""
-            onChange={() => {}} onPaste={(e) => (e.preventDefault(), read([e.clipboardData.getData("text")]))} />
-          </div>
-          {error && <p className="bad" role="alert">{error}</p>}
-          <p className="note">Variables like {"{{base_url}}"} become their real values. To use a Postman environment, choose its file together with the collection.</p>
-        </>
-      )}
     </Modal>
   );
 }

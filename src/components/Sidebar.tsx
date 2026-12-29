@@ -1,7 +1,8 @@
-import { ArrowLeft, ChevronRight, History, PanelLeft, Plus, Search, Settings } from "lucide-react";
+import { ArrowDown, ArrowLeft, Check, ChevronRight, History, PanelLeft, Plus, Search, Settings } from "lucide-react";
 import { useRef, useState } from "react";
 import { backend } from "../lib/backend";
 import { actions, parentOf, run, useStore } from "../lib/store";
+import { shortVersion } from "../lib/format";
 import { lookOf } from "../lib/look";
 import type { TreeNode } from "../lib/types";
 import { ProjectIcon } from "./Look";
@@ -21,6 +22,7 @@ export function Sidebar() {
       </div>
       <button className="find" onClick={() => run("palette")}><Search size={14} /><span>Search or Run</span><kbd>⌘ K</kbd></button>
       {side === "projects" ? <Projects /> : <HistoryList />}
+      <UpdateCard />
       <footer>
         {side === "projects"
           ? <button className="foot" onClick={() => useStore.setState({ side: "history" })}><History size={15} />History</button>
@@ -31,16 +33,38 @@ export function Sidebar() {
   );
 }
 
+function UpdateCard() {
+  const update = useStore((s) => s.update);
+  if (!update) return null;
+  const { state, done } = update;
+  const percent = `${Math.round(done * 100)}%`;
+  return (
+    <div className="update">
+      <div className="update-head">
+        <span className="update-icon">{state === "ready" ? <Check size={15} /> : <ArrowDown size={15} />}</span>
+        <div role="status">
+          <strong>{state === "installing" ? "Updating" : state === "ready" ? "Update Ready" : "Update Available"}</strong>
+          <span>Delve {shortVersion(update.version)}</span>
+        </div>
+        <button className="text-btn" onClick={() => void backend.showRelease()}>What's New</button>
+      </div>
+      {state === "installing" ? (
+        <div className="update-bar" role="progressbar" aria-label="Downloading" aria-valuenow={Math.round(done * 100)}>
+          <i style={{ width: percent }} /><span>{done < 1 ? `Downloading ${percent}` : "Installing"}</span>
+        </div>
+      ) : state === "ready"
+        ? <button className="btn solid" onClick={() => void actions.restart()}>Restart to Update</button>
+        : <button className="btn solid" onClick={() => void actions.installUpdate()}>Update</button>}
+    </div>
+  );
+}
+
 function Projects() {
   const tree = useStore((s) => s.tree);
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
   const dragging = useRef<{ id: string; folder: boolean } | null>(null);
 
-  const add = (e: React.MouseEvent<HTMLElement>) => {
-    const b = e.currentTarget.getBoundingClientRect();
-    setMenu({ x: b.left, y: b.bottom + 4, items: [{ label: "New Project…", onClick: () => run("new-project") }, { label: "Import…", onClick: () => run("import") }] });
-  };
   const context = (n: TreeNode, x: number, y: number) =>
     setMenu({
       x, y,
@@ -107,13 +131,12 @@ function Projects() {
 
   return (
     <>
-      <div className="side-head"><span>Projects</span><IconButton label="Add a Project" onClick={add}><Plus size={15} /></IconButton></div>
+      <div className="side-head"><span>Projects</span><IconButton label="New Project (⇧⌘N)" onClick={() => run("new-project")}><Plus size={15} /></IconButton></div>
       <div className="tree">
         {tree.length ? render(tree, 0) : (
           <div className="start">
-            <p>Projects keep your requests in folders on this Mac.</p>
+            <p>Projects keep your requests in folders on this Mac. Start empty, or import from a link or another app.</p>
             <button className="btn outline" onClick={() => run("new-project")}>New Project</button>
-            <button className="btn outline" onClick={() => run("import")}>Import</button>
           </div>
         )}
       </div>
