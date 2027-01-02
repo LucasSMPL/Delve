@@ -19,6 +19,7 @@ const AUTH: { value: AuthType; label: string }[] = [
   { value: "none", label: "No Auth" },
   { value: "bearer", label: "Bearer Token" },
   { value: "basic", label: "Basic" },
+  { value: "digest", label: "Digest" },
   { value: "apikey", label: "API Key" },
 ];
 
@@ -103,7 +104,7 @@ function AuthEditor({ auth, onChange }: { auth: Auth; onChange: (a: Partial<Auth
   return (
     <div className="fields">
       {auth.type === "bearer" && field("Token", "token")}
-      {auth.type === "basic" && <>{field("Username", "username")}{field("Password", "password")}</>}
+      {(auth.type === "basic" || auth.type === "digest") && <>{field("Username", "username")}{field("Password", "password")}</>}
       {auth.type === "apikey" && (
         <>
           {field("Name", "key")}

@@ -1,4 +1,5 @@
 mod agents;
+mod digest;
 mod favicon;
 mod http;
 mod mcp;
@@ -25,6 +26,7 @@ struct Settings {
     verify_tls: bool,
     site_icons: bool,
     check_updates: bool,
+    copy_as: String,
     projects_dir: PathBuf,
 }
 
@@ -38,6 +40,7 @@ impl Default for Settings {
             verify_tls: true,
             site_icons: true,
             check_updates: true,
+            copy_as: "curl".into(),
             projects_dir: home.join("Delve"),
         }
     }
@@ -386,7 +389,7 @@ fn menu(h: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
                 true,
                 &[
                     &item("send", "Send", "Cmd+Enter")?,
-                    &item("copy-curl", "Copy as cURL", "Cmd+Shift+C")?,
+                    &item("copy-code", "Copy as Code", "Cmd+Shift+C")?,
                     &item("focus-url", "Edit URL", "Cmd+L")?,
                 ],
             )?,

@@ -1,6 +1,6 @@
 import { emptyAuth, emptyReq, row, type Auth, type NewNode, type Req } from "../types";
 import { withParams, withUrl } from "../url";
-import { apikey, basic, bearer, fillNodes, flatten, folder, list, missingNote, text, textType, type Imported } from "./util";
+import { apikey, basic, bearer, digest, fillNodes, flatten, folder, list, missingNote, text, textType, type Imported } from "./util";
 
 export const isInsomnia4 = (d: any) => d?._type === "export" && Array.isArray(d.resources);
 export const isInsomnia5 = (d: any) => typeof d?.type === "string" && d.type.startsWith("collection.insomnia.rest/5");
@@ -10,6 +10,7 @@ function auth(a: any, skipped: Set<string>): Auth | null {
   if (a.type === "none" || a.disabled) return emptyAuth();
   if (a.type === "bearer") return bearer(text(a.token));
   if (a.type === "basic") return basic(text(a.username), text(a.password));
+  if (a.type === "digest") return digest(text(a.username), text(a.password));
   if (a.type === "apikey") return apikey(text(a.key), text(a.value), a.addTo === "queryParams" ? "query" : "header");
   skipped.add(a.type);
   return emptyAuth();

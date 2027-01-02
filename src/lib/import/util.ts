@@ -71,6 +71,7 @@ export function missingNote(missing: string[]): string[] {
 
 export const bearer = (token: string): Auth => ({ ...emptyAuth(), type: "bearer", token });
 export const basic = (username: string, password: string): Auth => ({ ...emptyAuth(), type: "basic", username, password });
+export const digest = (username: string, password: string): Auth => ({ ...basic(username, password), type: "digest" });
 export const apikey = (key: string, value: string, where: string): Auth => ({
   ...emptyAuth(), type: "apikey", key, value, in: where === "query" ? "query" : "header",
 });

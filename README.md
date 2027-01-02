@@ -8,7 +8,9 @@
 
 ![Delve with a GitHub API request on the left and its JSON response on the right](docs/screenshot.png)
 
-- **Every request is complete.** It holds its full URL and values, so you can read it, send it or copy it as cURL without setting anything up first.
+- **Every request is complete.** It holds its full URL and values, so you can read it, send it or copy it as code without setting anything up first.
+- **Copy as code.** cURL, JavaScript, Python, Go or Rust, ready to run.
+- **Follow links.** ⌘-click a link in a response to open it as a new request.
 - **Your files, on your Mac.** Projects are folders and requests are JSON files, so they work with git.
 - **Bring what you have.** Import from Postman, OpenAPI, Insomnia, Bruno, HAR or cURL.
 - **Works with agents.** A built-in MCP server lets Claude, Cursor and others turn API docs into a project.
@@ -65,7 +67,7 @@ Agents can't send or delete requests through Delve.
 | Tabs, history and settings | `~/Library/Application Support/app.delve.client` |
 
 > [!WARNING]
-> Tokens and passwords are saved in these files as plain text, readable only by your macOS user. Check a project for them before you push it to a shared repo.
+> Tokens and passwords are saved in these files as plain text, readable only by your macOS user. Check a project for them before you push it to a shared repo. Copied code includes them too, so it runs as is.
 
 ## Website icons
 
@@ -93,7 +95,7 @@ Delve is built with [Tauri](https://tauri.app), Rust and React.
 ```
 src/
   components/   UI
-  lib/          URLs, auth and bodies, cURL, app state (store.ts)
+  lib/          URLs, auth and bodies, cURL and other code, app state (store.ts)
   lib/import/   one file per format
 src-tauri/src/
   http.rs       sending requests, timing, decoding

@@ -1,15 +1,20 @@
 //! Sending requests. The UI resolves auth, params and content type into a
 //! plain request; this only puts it on the wire and measures it.
 
+use crate::digest::{Challenge, Login};
 use base64::Engine;
 use futures_util::StreamExt;
 use reqwest::{
-    header::{HeaderMap, HeaderName, HeaderValue, CONTENT_TYPE, USER_AGENT},
-    multipart, redirect, Client, Method,
+    header::{HeaderMap, HeaderName, HeaderValue, AUTHORIZATION, CONTENT_TYPE, USER_AGENT, WWW_AUTHENTICATE},
+    multipart, redirect, Client, Method, Response, StatusCode, Url,
 };
 use serde::{Deserialize, Serialize};
 use std::{
     error::Error,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
     time::{Duration, Instant},
 };
 
@@ -24,6 +29,9 @@ pub struct WireRequest {
     pub url: String,
     pub headers: Vec<(String, String)>,
     pub body: WireBody,
+    /// Answers a Digest challenge. Every other kind of auth is already in the headers or the URL.
+    #[serde(default)]
+    pub digest: Option<Login>,
     pub follow_redirects: bool,
     pub verify_tls: bool,
 }
@@ -106,8 +114,18 @@ impl From<reqwest::Error> for Failure {
     }
 }
 
-fn client(req: &WireRequest) -> Result<Client, Failure> {
-    let policy = if req.follow_redirects { redirect::Policy::limited(10) } else { redirect::Policy::none() };
+/// `became_get` is set when a redirect drops the method and body.
+fn client(req: &WireRequest, became_get: Arc<AtomicBool>) -> Result<Client, Failure> {
+    let post = req.method == "POST";
+    let limit = redirect::Policy::limited(10);
+    let policy = redirect::Policy::custom(move |a| {
+        let status = a.status();
+        if status == StatusCode::SEE_OTHER || (post && matches!(status, StatusCode::MOVED_PERMANENTLY | StatusCode::FOUND)) {
+            became_get.store(true, Ordering::Relaxed);
+        }
+        limit.redirect(a)
+    });
+    let policy = if req.follow_redirects { policy } else { redirect::Policy::none() };
     Ok(Client::builder()
         .redirect(policy)
         .tls_danger_accept_invalid_certs(!req.verify_tls)
@@ -130,6 +148,48 @@ async fn form(fields: &[Field]) -> Result<multipart::Form, Failure> {
     Ok(form)
 }
 
+/// Send, and send again if the server answers with a Digest challenge.
+async fn exchange(req: &WireRequest, mut method: Method, mut headers: HeaderMap) -> Result<Response, Failure> {
+    let became_get = Arc::new(AtomicBool::new(false));
+    let client = client(req, became_get.clone())?;
+    let mut url = req.url.clone();
+    let mut answered: Option<Url> = None;
+    // A redirect to another page, or a nonce that ran out, takes another round.
+    for _ in 0..5 {
+        let mut b = client.request(method.clone(), &url);
+        if !became_get.load(Ordering::Relaxed) {
+            match &req.body {
+                WireBody::None => {}
+                WireBody::Text { text } => b = b.body(text.clone()),
+                WireBody::Multipart { fields } => b = b.multipart(form(fields).await?),
+            }
+        }
+        let res = b.headers(headers.clone()).send().await?;
+        let Some(login) = req.digest.as_ref().filter(|_| res.status() == StatusCode::UNAUTHORIZED) else { return Ok(res) };
+        let at = res.url().clone();
+        // The password is only for the server it was written for, not for one it redirects to.
+        if Url::parse(&req.url).map(|u| u.origin()) != Ok(at.origin()) {
+            return Ok(res);
+        }
+        let asked = res.headers().get_all(WWW_AUTHENTICATE).iter().filter_map(|v| v.to_str().ok());
+        let Some(challenge) = Challenge::find(asked) else { return Ok(res) };
+        if answered.as_ref() == Some(&at) && !challenge.stale() {
+            return Ok(res);
+        }
+        if became_get.load(Ordering::Relaxed) && method != Method::HEAD {
+            method = Method::GET;
+            headers.remove(CONTENT_TYPE);
+        }
+        let uri = at.query().map_or_else(|| at.path().to_string(), |q| format!("{}?{q}", at.path()));
+        let answer = HeaderValue::from_bytes(challenge.answer(login, method.as_str(), &uri).as_bytes())
+            .map_err(|_| Failure::new("That username can't be sent", "It has a character that isn't allowed in a header."))?;
+        headers.insert(AUTHORIZATION, answer);
+        url = at.to_string();
+        answered = Some(at);
+    }
+    Err(Failure::new("The server keeps asking to sign in", "It sent a new Digest challenge every time Delve answered one."))
+}
+
 pub async fn send(req: WireRequest) -> Result<(WireResponse, Vec<u8>), Failure> {
     let method = Method::from_bytes(req.method.as_bytes()).map_err(|_| Failure::new("That method isn't valid", &req.method))?;
     let mut headers = HeaderMap::new();
@@ -143,20 +203,13 @@ pub async fn send(req: WireRequest) -> Result<(WireResponse, Vec<u8>), Failure> 
     if !headers.contains_key(USER_AGENT) {
         headers.insert(USER_AGENT, HeaderValue::from_static(concat!("Delve/", env!("CARGO_PKG_VERSION"))));
     }
-    let client = client(&req)?;
-    let mut b = client.request(method, &req.url);
-    match &req.body {
-        WireBody::None => {}
-        WireBody::Text { text } => b = b.body(text.clone()),
-        WireBody::Multipart { fields } => {
-            // Only the multipart encoder knows the boundary.
-            headers.remove(CONTENT_TYPE);
-            b = b.multipart(form(fields).await?);
-        }
+    if matches!(req.body, WireBody::Multipart { .. }) {
+        // Only the multipart encoder knows the boundary.
+        headers.remove(CONTENT_TYPE);
     }
 
     let started = Instant::now();
-    let res = b.headers(headers).send().await?;
+    let res = exchange(&req, method, headers).await?;
     let first_byte_ms = started.elapsed().as_secs_f64() * 1000.0;
     let status = res.status();
     let version = format!("{:?}", res.version());
@@ -293,6 +346,7 @@ mod tests {
             url,
             headers: vec![("X-Test".into(), "yes".into()), ("Content-Type".into(), "application/json".into())],
             body,
+            digest: None,
             follow_redirects: true,
             verify_tls: true,
         }
@@ -325,6 +379,78 @@ mod tests {
         let got = h.await.unwrap();
         assert!(got.contains("multipart/form-data; boundary=") && got.contains("file body"), "{got}");
         assert!(!got.contains("application/json"), "{got}");
+    }
+
+    /// Answers one connection per reply, and returns the raw requests.
+    async fn script(replies: Vec<&str>) -> (String, tokio::task::JoinHandle<Vec<String>>) {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", l.local_addr().unwrap());
+        let replies: Vec<String> =
+            replies.iter().map(|r| format!("HTTP/1.1 {r}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")).collect();
+        let h = tokio::spawn(async move {
+            let mut got = vec![];
+            for reply in replies {
+                let Ok(Ok((mut s, _))) = tokio::time::timeout(Duration::from_secs(1), l.accept()).await else { break };
+                let (mut buf, mut text) = (vec![0; 65536], String::new());
+                while let Ok(Ok(n @ 1..)) = tokio::time::timeout(Duration::from_millis(100), s.read(&mut buf)).await {
+                    text.push_str(&String::from_utf8_lossy(&buf[..n]));
+                }
+                s.write_all(reply.as_bytes()).await.unwrap();
+                got.push(text);
+            }
+            got
+        });
+        (url, h)
+    }
+
+    fn digest(url: String) -> WireRequest {
+        let login = Login { username: "me".into(), password: "pw".into() };
+        WireRequest { digest: Some(login), ..wire(url, WireBody::Text { text: "{\"n\":1}".into() }) }
+    }
+
+    const ASK: &str =
+        "401 Unauthorized\r\nwww-authenticate: Basic realm=\"r\"\r\nwww-authenticate: Digest realm=\"r\", nonce=\"n1\", qop=\"auth\"";
+
+    #[tokio::test]
+    async fn digest_answers_the_challenge() {
+        let (url, h) = script(vec![ASK, "200 OK"]).await;
+        let (r, _) = send(digest(format!("{url}/a%20b?x=1"))).await.unwrap();
+        let got = h.await.unwrap();
+        assert_eq!((r.status, got.len()), (200, 2));
+        assert!(!got[0].contains("authorization:"), "{}", got[0]);
+        assert!(got[1].contains("authorization: Digest username=\"me\"") && got[1].contains("uri=\"/a%20b?x=1\""), "{}", got[1]);
+        assert!(got.iter().all(|g| g.starts_with("POST ") && g.ends_with("{\"n\":1}")), "{got:?}");
+
+        // A wrong password is the server's answer to show, but an old nonce is worth another try.
+        let (url, h) = script(vec![ASK, ASK, "200 OK"]).await;
+        assert_eq!(send(digest(url)).await.unwrap().0.status, 401);
+        assert_eq!(h.await.unwrap().len(), 2);
+        let stale = format!("{ASK}, stale=true");
+        let (url, h) = script(vec![ASK, &stale, "200 OK"]).await;
+        assert_eq!(send(digest(url)).await.unwrap().0.status, 200);
+        assert_eq!(h.await.unwrap().len(), 3);
+        let (url, _h) = script(vec![&stale; 9]).await;
+        assert_eq!(send(digest(url)).await.unwrap_err().title, "The server keeps asking to sign in");
+    }
+
+    #[tokio::test]
+    async fn digest_follows_redirects_but_stays_on_its_server() {
+        // Redirected before and after signing in. A 302 turns POST into GET, and a 307 doesn't.
+        for (moved, method) in [("302 Found", "GET"), ("307 Temporary Redirect", "POST")] {
+            let (to_b, to_c) = (format!("{moved}\r\nlocation: /b"), "307 Temporary Redirect\r\nlocation: /c");
+            let (url, h) = script(vec![&to_b, ASK, to_c, ASK, "200 OK"]).await;
+            let (r, _) = send(digest(format!("{url}/a"))).await.unwrap();
+            let got = h.await.unwrap();
+            assert_eq!((r.status, r.url, got.len()), (200, format!("{url}/c"), 5));
+            assert!(got[2].starts_with(&format!("{method} /b ")) && got[2].contains("uri=\"/b\""), "{}", got[2]);
+            assert!(got[4].starts_with(&format!("{method} /c ")) && got[4].contains("uri=\"/c\""), "{}", got[4]);
+            assert_eq!((got[4].contains("{\"n\":1}"), got[4].contains("content-type")), (method == "POST", method == "POST"));
+        }
+        let (other, h) = script(vec![ASK, "200 OK"]).await;
+        let (url, _h) = script(vec![&format!("307 Temporary Redirect\r\nlocation: {other}/")]).await;
+        assert_eq!(send(digest(url)).await.unwrap().0.status, 401);
+        let got = h.await.unwrap();
+        assert!(got.len() == 1 && !got[0].contains("authorization"), "{got:?}");
     }
 
     #[tokio::test]

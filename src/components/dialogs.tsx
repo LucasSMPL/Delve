@@ -1,6 +1,7 @@
 import { Columns2, Download, FilePlus, FolderPlus, Globe, PanelLeft, RefreshCw, Settings, Terminal, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { backend, type AgentState } from "../lib/backend";
+import { langOf } from "../lib/code";
 import { looksLikeCurl, parseCurl } from "../lib/curl";
 import { ago, shortVersion } from "../lib/format";
 import { lookOf, nextLook, type Look } from "../lib/look";
@@ -30,7 +31,7 @@ const COMMANDS: [string, string, string, LucideIcon][] = [
   ["new-request", "Create New Request", "⌘ T", FilePlus],
   ["new-project", "Create New Project", "⇧ ⌘ N", FolderPlus],
   ["import", "Import a Link or File", "⌘ O", Download],
-  ["copy-curl", "Copy as cURL", "⇧ ⌘ C", Terminal],
+  ["copy-code", "Copy as Code", "⇧ ⌘ C", Terminal],
   ["toggle-layout", "Switch Layout", "⌘ \\", Columns2],
   ["toggle-sidebar", "Toggle Sidebar", "⌘ B", PanelLeft],
   ["settings", "Settings", "⌘ ,", Settings],
@@ -41,6 +42,7 @@ function Palette() {
   const [q, setQ] = useState("");
   const [at, setAt] = useState(0);
   const tree = useStore((s) => s.tree);
+  const lang = useStore((s) => langOf(s.settings.copyAs).short);
   const listRef = useRef<HTMLDivElement>(null);
   const items = useMemo(() => {
     type Item = { key: string; label: string; hint: string; method?: string; icon?: LucideIcon; run: () => void };
@@ -58,11 +60,11 @@ function Palette() {
     const hit = (s: string) => words.every((w) => s.toLowerCase().includes(w));
     const requests = allRequests(tree).filter(({ node, path }) => hit(`${node.request.method} ${path.join(" ")} ${node.name} ${node.request.url}`)).slice(0, words.length ? 40 : 6)
       .map(({ node, path }): Item => ({ key: node.id, label: node.name, hint: path.join(" / "), method: node.request.method, run: () => (actions.reveal(node.id), actions.openRequest(node.id)) }));
-    const commands = COMMANDS.filter(([, l]) => hit(l)).map(([id, label, hint, icon]): Item => ({ key: id, label, hint, icon, run: () => run(id) }));
+    const commands = COMMANDS.map(([id, label, ...rest]) => [id, id === "copy-code" ? `Copy as ${lang}` : label, ...rest] as const).filter(([, l]) => hit(l)).map(([id, label, hint, icon]): Item => ({ key: id, label, hint, icon, run: () => run(id) }));
     const isUrl = /^(https?:\/\/|localhost\b|[\w-]+(\.[\w-]+)+([/:?]|$))\S*$/i.test(text);
     const url: Item[] = isUrl ? [{ key: "url", label: `Open ${text}`, hint: "New Request", icon: Globe, run: () => actions.newTab(withUrl(emptyReq(), text)) }] : [];
     return words.length ? [...url, ...requests, ...commands] : [...commands.slice(0, 3), ...requests, ...commands.slice(3)];
-  }, [q, tree]);
+  }, [q, tree, lang]);
 
   const go = (i: number) => {
     const it = items[i];

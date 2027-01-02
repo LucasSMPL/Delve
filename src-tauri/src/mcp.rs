@@ -23,7 +23,7 @@ const ICONS: [&str; 27] = [
     "hammer", "flame", "monitor", "phone", "globe", "database", "card", "bolt", "bot", "chat", "cart", "chart", "send",
 ];
 const BODY_TYPES: [&str; 6] = ["none", "json", "text", "xml", "form", "multipart"];
-const AUTH_TYPES: [&str; 4] = ["none", "bearer", "basic", "apikey"];
+const AUTH_TYPES: [&str; 5] = ["none", "bearer", "basic", "digest", "apikey"];
 
 const INSTRUCTIONS: &str = "Delve is the user's HTTP client. Use these tools to organise its projects, for example to turn a company's API docs into ready-to-send requests. Changes appear in the app at once. You can't send requests from here.
 
@@ -249,8 +249,12 @@ fn hide_url(url: &str) -> String {
     }
 }
 
-const AUTH_FIELDS: [(&str, &[&str]); 3] =
-    [("bearer", &["token"]), ("basic", &["username", "password"]), ("apikey", &["key", "value", "in"])];
+const AUTH_FIELDS: [(&str, &[&str]); 4] = [
+    ("bearer", &["token"]),
+    ("basic", &["username", "password"]),
+    ("digest", &["username", "password"]),
+    ("apikey", &["key", "value", "in"]),
+];
 
 /// What an agent sees: credentials masked, defaults left out.
 fn view(id: &str, name: &str, r: &Value) -> Value {
@@ -728,7 +732,7 @@ fn tools() -> Value {
         "body": { "type": "object", "required": ["type"], "additionalProperties": false, "properties": {
             "type": { "enum": BODY_TYPES }, "text": { "type": "string", "description": "For json, text and xml" }, "fields": rows("For form and multipart") } },
         "auth": { "type": "object", "additionalProperties": false, "properties": {
-            "type": { "enum": AUTH_TYPES }, "token": { "type": "string", "description": "bearer" }, "username": { "type": "string", "description": "basic" }, "password": { "type": "string", "description": "basic" },
+            "type": { "enum": AUTH_TYPES }, "token": { "type": "string", "description": "bearer" }, "username": { "type": "string", "description": "basic, digest" }, "password": { "type": "string", "description": "basic, digest" },
             "key": { "type": "string", "description": "apikey: the header or param name" }, "value": { "type": "string", "description": "apikey" }, "in": { "enum": ["header", "query"], "description": "apikey" } } },
         "notes": { "type": "string", "description": "What the docs say that the request can't show: scopes, limits, allowed values" }
     });

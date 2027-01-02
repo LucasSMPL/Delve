@@ -1,19 +1,21 @@
 import { listen } from "@tauri-apps/api/event";
 import { CircleAlert, CircleCheck, Columns2, Copy, PanelLeft, Plus, Rows2, TriangleAlert, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Toaster } from "sonner";
 import { Dialogs } from "./components/dialogs";
+import { LangIcon } from "./components/LangIcon";
 import { RequestPane } from "./components/RequestPane";
 import { ResponsePane } from "./components/ResponsePane";
 import { Method, Sidebar } from "./components/Sidebar";
-import { IconButton, Picker } from "./components/ui";
+import { Chevron, IconButton, Menu, Picker } from "./components/ui";
 import { inApp } from "./lib/backend";
+import { langOf, LANGS } from "./lib/code";
 import { actions, activeTab, checkDaily, isDirty, run, tabName, toast, useStore, type Tab } from "./lib/store";
 import { METHODS } from "./lib/types";
 import { withUrl } from "./lib/url";
 
 const KEYS: Record<string, string> = {
-  "t": "new-request", "N": "new-project", "o": "import", "s": "save", "w": "close-tab", "Enter": "send", "C": "copy-curl",
+  "t": "new-request", "N": "new-project", "o": "import", "s": "save", "w": "close-tab", "Enter": "send", "C": "copy-code",
   "l": "focus-url", "k": "palette", "b": "toggle-sidebar", "\\": "toggle-layout", ",": "settings",
 };
 
@@ -98,6 +100,25 @@ function TabButton({ tab, active }: { tab: Tab; active: boolean }) {
   );
 }
 
+function CopyButton() {
+  const lang = useStore((s) => langOf(s.settings.copyAs));
+  const [at, setAt] = useState<{ x: number; y: number; end: true } | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const open = () => {
+    const b = ref.current!.getBoundingClientRect();
+    setAt({ x: b.right, y: b.bottom + 4, end: true });
+  };
+  return (
+    <div className="copy" ref={ref}>
+      <button className="btn outline" title={`Copy as ${lang.short} (⇧⌘C)`} aria-label={`Copy as ${lang.short}`} onClick={() => run("copy-code")}><Copy size={14} />{lang.short}</button>
+      <button className="btn outline more" title="Copy as Another Language" aria-label="Copy as Another Language" aria-haspopup="menu" aria-expanded={!!at} onClick={open}><Chevron /></button>
+      {at && <Menu at={at} onClose={() => setAt(null)} items={LANGS.map((l) => ({
+        label: l.label, icon: <LangIcon lang={l.id} />, className: "lang-item", checked: l.id === lang.id, onClick: () => void actions.copyAs(l.id),
+      }))} />}
+    </div>
+  );
+}
+
 function Workspace({ tab }: { tab: Tab }) {
   const split = useStore((s) => s.split);
   const layout = useStore((s) => s.settings.layout);
@@ -129,7 +150,7 @@ function Workspace({ tab }: { tab: Tab }) {
             onKeyDown={(e) => e.key === "Enter" && !e.metaKey && void actions.send(tab.key)}
           />
         </div>
-        <button className="btn outline curl" title="Copy as cURL (⇧⌘C)" aria-label="Copy as cURL" onClick={() => run("copy-curl")}><Copy size={14} />cURL</button>
+        <CopyButton />
         <button className="btn solid" title="⌘↵" onClick={() => void actions.send(tab.key)}>Send</button>
       </div>
       <div className="panes" ref={panes} style={{ "--split": `${split * 100}%` } as React.CSSProperties}>

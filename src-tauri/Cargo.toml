@@ -1,6 +1,6 @@
 [package]
 name = "delve"
-version = "1.1.0"
+version = "1.3.0"
 description = "A local-first HTTP client for macOS"
 edition = "2021"
 license = "MIT"
@@ -23,6 +23,9 @@ tokio = { version = "1", features = ["sync", "macros", "time", "fs"] }
 futures-util = "0.3"
 encoding_rs = "0.8"
 base64 = "0.22"
+md-5 = "0.11"
+sha2 = "0.11"
+getrandom = "0.4"
 trash = "5"
 notify = "8"
 

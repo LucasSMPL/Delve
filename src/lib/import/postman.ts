@@ -1,6 +1,6 @@
 import { emptyAuth, emptyReq, row, type Auth, type NewNode, type Req } from "../types";
 import { withParams, withUrl } from "../url";
-import { apikey, basic, bearer, fillNodes, folder, list, missingNote, text, textType, type Imported, type Vars } from "./util";
+import { apikey, basic, bearer, digest, fillNodes, folder, list, missingNote, text, textType, type Imported, type Vars } from "./util";
 
 export const isPostman = (d: any) => Array.isArray(d?.item) && !!d.info;
 export const isPostmanEnv = (d: any) => Array.isArray(d?.values) && !d.item;
@@ -22,6 +22,7 @@ function auth(a: any, skipped: Set<string>): Auth | null {
   if (a.type === "noauth") return emptyAuth();
   if (a.type === "bearer") return bearer(text(o.token));
   if (a.type === "basic") return basic(text(o.username), text(o.password));
+  if (a.type === "digest") return digest(text(o.username), text(o.password));
   if (a.type === "apikey") return apikey(text(o.key), text(o.value), text(o.in));
   skipped.add(a.type);
   return emptyAuth();

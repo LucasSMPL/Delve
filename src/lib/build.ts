@@ -9,6 +9,8 @@ export interface Wire {
     | { kind: "none" }
     | { kind: "text"; text: string }
     | { kind: "multipart"; fields: { name: string; value: string; file: boolean }[] };
+  /** Not a header, because the answer depends on what the server asks. */
+  digest?: { username: string; password: string };
 }
 
 const base64 = (s: string) => {
@@ -24,7 +26,7 @@ const CONTENT_TYPE = {
   form: "application/x-www-form-urlencoded",
 } as const;
 
-/** Resolve a request into exactly what goes on the wire. Used by Send and Copy as cURL. */
+/** Resolve a request into exactly what goes on the wire. Used by Send and Copy as Code. */
 export function buildWire(req: Req): Wire {
   let url = fullUrl(req.url);
   const headers = req.headers.filter((h) => h.on && h.name.trim()).map((h): [string, string] => [h.name.trim(), h.value]);
@@ -41,6 +43,9 @@ export function buildWire(req: Req): Wire {
     else add(a.key.trim(), a.value);
   }
 
+  const typed = headers.some(([n]) => n.toLowerCase() === "authorization");
+  const digest = a.type === "digest" && (a.username || a.password) && !typed ? { username: a.username, password: a.password } : undefined;
+
   const { type, text } = req.body;
   const fields = req.body.fields.filter((f) => f.on && f.name);
   let body: Wire["body"] = { kind: "none" };
@@ -53,5 +58,5 @@ export function buildWire(req: Req): Wire {
     body = { kind: "text", text };
     add("Content-Type", CONTENT_TYPE[type]);
   }
-  return { method: req.method, url, headers, body };
+  return { method: req.method, url, headers, body, ...(digest ? { digest } : {}) };
 }

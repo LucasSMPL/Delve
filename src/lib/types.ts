@@ -13,7 +13,7 @@ export interface Body {
   fields: Row[];
 }
 
-export type AuthType = "none" | "bearer" | "basic" | "apikey";
+export type AuthType = "none" | "bearer" | "basic" | "digest" | "apikey";
 export interface Auth {
   type: AuthType;
   token: string;

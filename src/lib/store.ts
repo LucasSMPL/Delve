@@ -3,8 +3,10 @@ import type { Agent } from "../components/AgentIcon";
 import { create } from "zustand";
 import { backend, type Failure, type Res, type Settings } from "./backend";
 import { buildWire } from "./build";
-import { looksLikeCurl, parseCurl, toCurl } from "./curl";
+import { langOf, toCode, type Lang } from "./code";
+import { looksLikeCurl, parseCurl } from "./curl";
 import { shortVersion } from "./format";
+import { followLink } from "./links";
 import { nextLook, type Look } from "./look";
 import { emptyReq, normalizeReq, type NewNode, type Req, type TreeNode } from "./types";
 import { siteOf } from "./site";
@@ -18,7 +20,7 @@ export interface Tab {
   id: string | null;
   name: string;
   draft: Req;
-  /** What's on disk, to tell whether there are changes. */
+  /** What's on disk, to tell whether there are changes. For a followed link, the request it opened with. */
   saved: Req | null;
   /** The file changed while this tab had unsaved changes. */
   outside?: boolean;
@@ -63,7 +65,7 @@ interface State {
 
 export const useStore = create<State>(() => ({
   ready: false,
-  settings: { layout: "side", followRedirects: true, verifyTls: true, siteIcons: false, checkUpdates: false, projectsDir: "" },
+  settings: { layout: "side", followRedirects: true, verifyTls: true, siteIcons: false, checkUpdates: false, copyAs: "curl", projectsDir: "" },
   tree: [],
   tabs: [],
   active: "",
@@ -84,6 +86,8 @@ const HISTORY_LIMIT = 100;
 const same = (a: Req, b: Req) => JSON.stringify(a) === JSON.stringify(b);
 const BLANK = emptyReq();
 export const isDirty = (t: Tab) => !same(t.draft, t.saved ?? BLANK);
+/** An untouched new tab, which the next request can take over. */
+const isBlank = (t?: Tab) => !!t && !t.id && !t.draft.url && !isDirty(t) && !t.res && !t.sentAt;
 export const activeTab = (s: State) => s.tabs.find((t) => t.key === s.active);
 export const parentOf = (id: string) => id.split("/").slice(0, -1).join("/");
 export const tabName = (t: Tab) => t.name || titleFor(t.draft);
@@ -240,15 +244,22 @@ export const actions = {
     const i = tabs.findIndex((t) => t.key === active);
     if (tabs.length) set({ active: tabs[(i + step + tabs.length) % tabs.length].key });
   },
-  newTab(draft?: Req, name = "") {
-    const t = makeTab({ ...(draft ? { draft } : {}), name });
+  newTab(draft?: Req, name = "", saved: Req | null = null) {
+    const t = makeTab({ ...(draft ? { draft } : {}), name, saved });
     set((s) => {
       // Reuse an untouched blank tab rather than leaving it behind.
       const cur = activeTab(s);
-      const blank = draft && cur && !cur.id && !isDirty(cur) && !cur.res && !cur.sentAt;
+      const blank = draft && isBlank(cur);
       return { tabs: blank ? s.tabs.map((x) => (x === cur ? t : x)) : [...s.tabs, t], active: t.key };
     });
     if (!draft) setTimeout(focusUrl);
+  },
+  /** Open a link from a tab's response. Nothing was typed, so closing it again asks nothing. */
+  openLink(key: string, link: string) {
+    const from = get().tabs.find((t) => t.key === key);
+    if (!from) return;
+    const draft = followLink(from.draft, link);
+    actions.newTab(draft, "", draft);
   },
   openRequest(id: string) {
     const s = get();
@@ -258,7 +269,7 @@ export const actions = {
     if (n?.kind !== "request") return;
     const t = makeTab({ id, name: n.name, draft: n.request, saved: n.request });
     const cur = activeTab(s);
-    const blank = cur && !cur.id && !isDirty(cur) && !cur.res && !cur.sentAt;
+    const blank = isBlank(cur);
     set({ tabs: blank ? s.tabs.map((x) => (x === cur ? t : x)) : [...s.tabs, t], active: t.key });
   },
   closeTab(key: string, force = false) {
@@ -359,7 +370,12 @@ export const actions = {
     set({ history: [] });
     void attempt(() => backend.saveState("history", []));
   },
-  async copyCurl(req?: Req) {
+  /** Pick what the copy button copies, and copy it. */
+  async copyAs(lang: Lang) {
+    if (get().settings.copyAs !== lang) await actions.settings({ copyAs: lang });
+    await actions.copyCode();
+  },
+  async copyCode(req?: Req) {
     const r = req ?? activeTab(get())?.draft;
     if (!r?.url.trim()) {
       toast.warning("Add a URL first");
@@ -367,8 +383,9 @@ export const actions = {
       return;
     }
     await attempt(async () => {
-      await backend.copy(toCurl(buildWire(r)));
-      toast.success("Copied as cURL");
+      const lang = langOf(get().settings.copyAs);
+      await backend.copy(toCode(lang.id, buildWire(r)));
+      toast.success(`Copied as ${lang.short}`);
     });
   },
   async connect(agent: Agent) {
@@ -571,7 +588,7 @@ export function run(id: string, source: "menu" | "key" | "ui" = "ui") {
   switch (id) {
     case "save": return void actions.save();
     case "send": return void actions.send();
-    case "copy-curl": return void actions.copyCurl();
+    case "copy-code": return void actions.copyCode();
     case "focus-url": return focusUrl();
   }
 }

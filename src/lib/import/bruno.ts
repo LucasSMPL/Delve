@@ -1,6 +1,6 @@
 import { emptyAuth, emptyReq, row, type Auth, type NewNode, type Req } from "../types";
 import { withParams, withUrl } from "../url";
-import { apikey, basic, bearer, fillNodes, folder, list, missingNote, text, type Imported, type Vars } from "./util";
+import { apikey, basic, bearer, digest, fillNodes, folder, list, missingNote, text, type Imported, type Vars } from "./util";
 
 const FOLDER = "folder";
 export const isBruno = (d: any) =>
@@ -12,6 +12,7 @@ function auth(a: any, inherited: Auth, skipped: Set<string>): Auth {
   if (mode === "none") return emptyAuth();
   if (mode === "bearer") return bearer(text(a.bearer?.token));
   if (mode === "basic") return basic(text(a.basic?.username), text(a.basic?.password));
+  if (mode === "digest") return digest(text(a.digest?.username), text(a.digest?.password));
   if (mode === "apikey") return apikey(text(a.apikey?.key), text(a.apikey?.value), a.apikey?.placement === "queryparams" ? "query" : "header");
   skipped.add(mode);
   return emptyAuth();

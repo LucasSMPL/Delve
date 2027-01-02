@@ -117,6 +117,17 @@ describe("others", () => {
     ] });
     expect(find(r.nodes, "R")).toMatchObject({ url: "https://a.co/x?k=v", body: { type: "json" }, auth: { token: "t" } });
   });
+  it("keeps digest auth from every app", () => {
+    const want = { type: "digest", username: "u", password: "p" };
+    const auth = { type: "digest", digest: [{ key: "username", value: "u" }, { key: "password", value: "p" }, { key: "algorithm", value: "MD5" }] };
+    expect(find(run({ ...postman, item: [{ name: "D", request: { method: "GET", auth, url: "a.co" } }] }).nodes, "D").auth).toMatchObject(want);
+    const insomnia = { _type: "export", __export_format: 4, resources: [{ _id: "w", _type: "workspace", name: "W" }, { _id: "r", _type: "request", parentId: "w", name: "D", method: "GET", url: "a.co", authentication: want }] };
+    expect(find(run(insomnia).nodes, "D").auth).toMatchObject(want);
+    const bruno = { name: "B", version: "1", items: [{ type: "http", name: "D", request: { url: "a.co", method: "GET", auth: { mode: "digest", digest: { username: "u", password: "p" } } } }] };
+    expect(find(run(bruno).nodes, "D").auth).toMatchObject(want);
+    const openapi = { openapi: "3.0.0", info: { title: "O" }, servers: [{ url: "https://a.co" }], components: { securitySchemes: { d: { type: "http", scheme: "digest" } } }, security: [{ d: [] }], paths: { "/a": { get: { summary: "D" } } } };
+    expect(find(run(openapi).nodes, "D").auth.type).toBe("digest");
+  });
   it("insomnia v5", () => {
     const r = run(`
 type: collection.insomnia.rest/5.0

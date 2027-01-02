@@ -1,6 +1,6 @@
 import { emptyAuth, emptyReq, row, type Auth, type NewNode, type Req } from "../types";
 import { withParams } from "../url";
-import { apikey, basic, bearer, folder, list, text, textType, type Imported } from "./util";
+import { apikey, basic, bearer, digest, folder, list, text, textType, type Imported } from "./util";
 
 export const isOpenApi = (d: any) => !!d?.paths && (typeof d.openapi === "string" || String(d.swagger).startsWith("2"));
 
@@ -81,6 +81,7 @@ export function importOpenApi(d: any, from?: string): Imported {
       const scheme = text(s.scheme).toLowerCase();
       needsAuth = true;
       if (s.type === "basic" || scheme === "basic") return basic("", "");
+      if (scheme === "digest") return digest("", "");
       // An OAuth token is sent as a bearer token too.
       if (scheme === "bearer" || s.type === "oauth2" || s.type === "openIdConnect") return bearer("");
       if (s.type === "apiKey" && s.in !== "cookie") return apikey(text(s.name), "", s.in);

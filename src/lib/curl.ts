@@ -9,6 +9,7 @@ export function toCurl(w: Wire): string {
   const hasBody = w.body.kind !== "none";
   if (w.method === "HEAD") parts[0] = `curl --head ${quote(w.url)}`;
   else if (w.method !== (hasBody ? "POST" : "GET")) parts[0] = `curl -X ${w.method} ${quote(w.url)}`;
+  if (w.digest) parts.push(`--digest -u ${quote(`${w.digest.username}:${w.digest.password}`)}`);
   for (const [k, v] of w.headers) {
     // curl writes the boundary itself, and needs `Name;` for an empty value.
     if (w.body.kind === "multipart" && k.toLowerCase() === "content-type") continue;
@@ -168,6 +169,7 @@ export function parseCurl(src: string): Req {
     else if (o === "--get") get = true;
     else if (o === "--head") method ||= "HEAD";
   }
+  if (req.auth.type === "basic" && opts.some(([o]) => o === "--digest")) req.auth.type = "digest";
   if (!req.url) throw new Error("That cURL command has no URL");
 
   let url = req.url;

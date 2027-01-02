@@ -9,6 +9,8 @@ export interface Settings {
   verifyTls: boolean;
   siteIcons: boolean;
   checkUpdates: boolean;
+  /** Language of the copy button, see code.ts. */
+  copyAs: string;
   projectsDir: string;
 }
 

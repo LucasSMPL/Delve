@@ -19,7 +19,7 @@ const tree: any[] = new URLSearchParams(location.search).has("empty") ? [] : [
   ] },
   { kind: "folder", id: "Stripe", name: "Stripe", children: [r("Stripe/a.json", "List customers", "GET", "https://api.stripe.com/v1/customers")] },
 ];
-let settings: any = { layout: "side", followRedirects: true, verifyTls: true, siteIcons: true, checkUpdates: true, projectsDir: "/Users/you/Delve" };
+let settings: any = { layout: "side", followRedirects: true, verifyTls: true, siteIcons: true, checkUpdates: true, copyAs: "curl", projectsDir: "/Users/you/Delve" };
 const state: Record<string, unknown> = {};
 
 function kids(parent: string): any[] {
@@ -126,7 +126,7 @@ const commands: Record<string, (a: any) => unknown> = {
     const post = a.request.method === "POST";
     const text = post
       ? '{"message":"Validation Failed","errors":[{"resource":"Issue","code":"missing_field","field":"title"}],"status":"422"}'
-      : JSON.stringify({ total_count: 38214, incomplete_results: false, items: Array.from({ length: 5 }, (_, i) => ({ id: 196701619 + i, name: "tauri", private: false, license: null, topics: ["rust", "webview"] })) });
+      : JSON.stringify({ total_count: 38214, incomplete_results: false, items: Array.from({ length: 5 }, (_, i) => ({ id: 196701619 + i, name: "tauri", private: false, license: null, topics: ["rust", "webview"], url: "https://api.github.com/repos/tauri-apps/tauri", commits_url: "https://api.github.com/repos/tauri-apps/tauri/commits{/sha}", homepage: "https://tauri.app" })) });
     return {
       status: post ? 422 : 200, statusText: post ? "Unprocessable Entity" : "OK", version: "HTTP/2.0", url: a.request.url,
       headers: [["content-type", "application/json; charset=utf-8"], ["x-ratelimit-remaining", "58"]],

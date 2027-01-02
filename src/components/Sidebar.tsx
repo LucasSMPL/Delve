@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowLeft, Check, ChevronRight, History, PanelLeft, Plus, Search, Settings } from "lucide-react";
 import { useRef, useState } from "react";
+import { langOf } from "../lib/code";
 import { backend } from "../lib/backend";
 import { actions, parentOf, run, useStore } from "../lib/store";
 import { shortVersion } from "../lib/format";
@@ -71,7 +72,7 @@ function Projects() {
       items: [
         ...(n.kind === "folder"
           ? [{ label: "New Request", onClick: () => void actions.newRequestIn(n.id) }, { label: "New Folder", onClick: () => void actions.newFolder(n.id) }, "-" as const]
-          : [{ label: "Copy as cURL", onClick: () => void actions.copyCurl(n.request) }, { label: "Duplicate", onClick: () => void actions.duplicate(n.id) }, "-" as const]),
+          : [{ label: `Copy as ${langOf(useStore.getState().settings.copyAs).short}`, onClick: () => void actions.copyCode(n.request) }, { label: "Duplicate", onClick: () => void actions.duplicate(n.id) }, "-" as const]),
         { label: "Rename", onClick: () => useStore.setState({ renaming: n.id }) },
         ...(n.kind === "folder" && !parentOf(n.id) ? [{ label: "Icon and Color…", onClick: () => useStore.setState({ dialog: { kind: "project" as const, id: n.id } }) }] : []),
         { label: "Show in Finder", onClick: () => void backend.reveal(n.id) },

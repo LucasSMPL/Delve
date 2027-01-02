@@ -95,7 +95,7 @@ function Received({ tab, res }: { tab: Tab; res: Res }) {
         ) : (
           <>
             {res.truncated && <div className="banner">Showing the first 5 MB of {bytes(res.size)}.<button className="text-btn" onClick={save}>Save all of it</button></div>}
-            <Editor ref={editor} label="Response Body" lang={v.lang} value={shown} />
+            <Editor ref={editor} label="Response Body" lang={v.lang} value={shown} onLink={(url) => actions.openLink(tab.key, url)} />
           </>
         )}
       </div>
